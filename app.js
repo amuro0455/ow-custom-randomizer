@@ -535,7 +535,7 @@ function initTeamRandomizer() {
     const redAvg = (red.reduce((s, p) => s + p.opScore, 0) / red.length).toFixed(1);
 
     const lines = [
-      `🎮 **OW.GG 내전 팀 추첨 (${state.format})**`,
+      `🎮 **푸르당.GG (인생은푸르당) 내전 팀 추첨 (${state.format})**`,
       `🔵 **블루 팀 (평균 OP ${blueAvg})**`,
       ...blue.map((p) => `  - ${fmt(p)}`),
       `🔴 **레드 팀 (평균 OP ${redAvg})**`,
