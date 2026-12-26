@@ -1,0 +1,947 @@
+const { MATCHES, MAPS, ROLE_META } = window.OW_DATA;
+
+// ==========================================
+// 1. Stats Aggregation & OP Score Engine
+// ==========================================
+function computePlayers() {
+  const map = new Map();
+
+  for (const match of MATCHES) {
+    const minutes = match.durationSec / 60;
+    const processTeam = (teamPlayers, side) => {
+      const won = match.winner === side;
+      for (const p of teamPlayers) {
+        if (!map.has(p.name)) {
+          map.set(p.name, {
+            name: p.name,
+            games: 0,
+            wins: 0,
+            losses: 0,
+            elim: 0,
+            assist: 0,
+            death: 0,
+            dmg: 0,
+            heal: 0,
+            mit: 0,
+            totalMinutes: 0,
+            roles: { tank: 0, dps: 0, support: 0 },
+            roleWins: { tank: 0, dps: 0, support: 0 },
+            heroes: new Map(),
+            history: []
+          });
+        }
+        const st = map.get(p.name);
+        st.games += 1;
+        if (won) st.wins += 1;
+        else st.losses += 1;
+        st.elim += p.elim;
+        st.assist += p.assist;
+        st.death += p.death;
+        st.dmg += p.dmg;
+        st.heal += p.heal;
+        st.mit += p.mit;
+        st.totalMinutes += minutes;
+        st.roles[p.role] += 1;
+        if (won) st.roleWins[p.role] += 1;
+        st.heroes.set(p.hero, (st.heroes.get(p.hero) || 0) + 1);
+        st.history.push({
+          matchId: match.id,
+          map: match.map,
+          mode: match.mode,
+          format: match.format,
+          duration: match.duration,
+          won,
+          ...p
+        });
+      }
+    };
+    processTeam(match.blue, "blue");
+    processTeam(match.red, "red");
+  }
+
+  // First pass: derived per-minute rates
+  const players = [...map.values()].map((p) => {
+    const winRate = (p.wins / p.games) * 100;
+    const kda = (p.elim + p.assist) / Math.max(1, p.death);
+    const avgElim = p.elim / p.games;
+    const dmgPerMin = p.dmg / p.totalMinutes;
+    const healPerMin = p.heal / p.totalMinutes;
+    const mitPerMin = p.mit / p.totalMinutes;
+
+    const mainRole = Object.entries(p.roles).sort((a, b) => b[1] - a[1])[0][0];
+    const topHeroes = [...p.heroes.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([h]) => h);
+
+    return {
+      ...p,
+      winRate,
+      kda,
+      avgElim,
+      dmgPerMin,
+      healPerMin,
+      mitPerMin,
+      mainRole,
+      topHeroes,
+      isGuest: false
+    };
+  });
+
+  // Compute lobby averages for normalized OP Score
+  const avgKda = players.reduce((s, p) => s + p.kda, 0) / players.length;
+  const avgDmg = players.reduce((s, p) => s + p.dmgPerMin, 0) / players.length;
+  const avgHeal = players.reduce((s, p) => s + p.healPerMin, 0) / players.length;
+  const avgMit = players.reduce((s, p) => s + p.mitPerMin, 0) / players.length;
+
+  for (const p of players) {
+    // Role-aware impact index: everyone gets credit for KDA + WinRate + normalized DMG/HEAL/MIT
+    const kdaScore = (p.kda / avgKda) * 24;
+    const winScore = (p.winRate / 100) * 28;
+    const impactScore =
+      (p.dmgPerMin / Math.max(1, avgDmg)) * 12 +
+      (p.healPerMin / Math.max(1, avgHeal)) * 10 +
+      (p.mitPerMin / Math.max(1, avgMit)) * 8;
+
+    // Scale nicely around ~55..95
+    const raw = 22 + kdaScore * 0.72 + winScore * 0.85 + impactScore * 0.7;
+    p.opScore = Math.round(Math.min(99, Math.max(40, raw)) * 10) / 10;
+    p.tier = getTier(p.opScore);
+  }
+
+  players.sort((a, b) => b.opScore - a.opScore);
+  return players;
+}
+
+const TIER_META = {
+  CHALLENGER: { label: "챌린저", defaultScore: 94 },
+  GM: { label: "그마", defaultScore: 88 },
+  MASTER: { label: "마스터", defaultScore: 79 },
+  DIAMOND: { label: "다이아", defaultScore: 70 },
+  PLATINUM: { label: "플래티넘", defaultScore: 63 },
+  GOLD: { label: "골드", defaultScore: 56 },
+  SILVER: { label: "실버", defaultScore: 46 },
+  BRONZE: { label: "브론즈", defaultScore: 38 }
+};
+
+function getTier(score) {
+  if (score >= 92) return "CHALLENGER";
+  if (score >= 85) return "GM";
+  if (score >= 75) return "MASTER";
+  if (score >= 65) return "DIAMOND";
+  if (score >= 60) return "PLATINUM";
+  if (score >= 50) return "GOLD";
+  if (score >= 40) return "SILVER";
+  return "BRONZE";
+}
+
+function tierLabel(tier) {
+  return (TIER_META[tier] && TIER_META[tier].label) || tier;
+}
+
+function getMatchMvpName(teamPlayers, durationSec) {
+  const mins = Math.max(1, durationSec / 60);
+  let best = null;
+  let bestScore = -1;
+  for (const p of teamPlayers) {
+    const kda = (p.elim + p.assist) / Math.max(1, p.death);
+    const s = kda * 8 + (p.dmg / mins) * 0.01 + (p.heal / mins) * 0.01 + (p.mit / mins) * 0.008;
+    if (s > bestScore) {
+      bestScore = s;
+      best = p.name;
+    }
+  }
+  return best;
+}
+
+// ==========================================
+// 2. App State
+// ==========================================
+const state = {
+  players: computePlayers(),
+  selectedNames: new Set(),
+  locks: new Map(), // name -> 'blue' | 'red'
+  format: "6v6",
+  balanceMode: "balanced",
+  lastResult: null,
+  roleFilter: "all",
+  activeMapModes: new Set(["쟁탈", "호위", "혼합", "밀기", "플래시포인트", "격돌"]),
+  bannedMaps: new Set(),
+  excludePlayed: false,
+  mapHistory: []
+};
+
+state.players.forEach((p) => state.selectedNames.add(p.name));
+
+// ==========================================
+// 3. DOM Helpers & Toast
+// ==========================================
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function roleBadgeHTML(role) {
+  const m = ROLE_META[role] || ROLE_META.dps;
+  return `<span class="role-badge role-${role}">${m.label}</span>`;
+}
+
+// ==========================================
+// 4. Tabs
+// ==========================================
+function initTabs() {
+  const tabs = $$('[role="tab"]');
+  const panels = $$('[role="tabpanel"]');
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+      const targetId = `panel-${tab.id.replace("tab-", "")}`;
+      panels.forEach((p) => {
+        p.hidden = p.id !== targetId;
+      });
+    });
+  });
+}
+
+// ==========================================
+// 5. Summary Strip
+// ==========================================
+function renderSummary() {
+  const realPlayers = state.players.filter((p) => !p.isGuest);
+  const topOp = [...realPlayers].sort((a, b) => b.opScore - a.opScore)[0];
+  const topKda = [...realPlayers].sort((a, b) => b.kda - a.kda)[0];
+  const avgOp = realPlayers.reduce((s, p) => s + p.opScore, 0) / realPlayers.length;
+
+  $("#stat-total-matches").textContent = String(MATCHES.length);
+  $("#stat-total-players").textContent = `${state.players.length}명`;
+  $("#stat-top-player").textContent = `${topOp.name} (${topOp.opScore})`;
+  $("#stat-top-player-sub").textContent = `${topOp.wins}승 ${topOp.losses}패 · 승률 ${topOp.winRate.toFixed(0)}%`;
+  $("#stat-top-kda").textContent = `${topKda.name} (${topKda.kda.toFixed(2)})`;
+  $("#stat-top-kda-sub").textContent = `${topKda.elim}처치 ${topKda.assist}도움 ${topKda.death}죽음`;
+
+  const avgSub = document.querySelector("#stat-total-players + .summary-sub");
+  if (avgSub) avgSub.textContent = `평균 OP Score ${avgOp.toFixed(1)}`;
+}
+
+// ==========================================
+// 6. Player Pool & Team Randomizer
+// ==========================================
+function renderPlayerPool() {
+  const container = $("#player-pool-list");
+  const needed = state.format === "6v6" ? 12 : 10;
+  $("#selected-count-badge").textContent = `${state.selectedNames.size} / ${needed} 필요`;
+
+  container.innerHTML = state.players
+    .map((p) => {
+      const checked = state.selectedNames.has(p.name);
+      const lock = state.locks.get(p.name);
+      return `
+        <div class="pool-item ${checked ? "" : "excluded"}" data-player="${p.name}">
+          <input type="checkbox" ${checked ? "checked" : ""} aria-label="${p.name} 참가 선택" />
+          <div class="pool-name-wrap">
+            ${roleBadgeHTML(p.mainRole)}
+            <span class="pool-name">${p.name}</span>
+            <span class="tier-badge tier-${p.tier}" title="OP Score ${p.opScore.toFixed(1)}">${tierLabel(p.tier)}</span>
+            ${p.isGuest ? `<button type="button" class="pool-remove-btn" data-remove="${p.name}" title="팀원 삭제" aria-label="${p.name} 삭제">✕</button>` : ""}
+          </div>
+          <span class="pool-op-score">${p.opScore.toFixed(1)}</span>
+          <div class="lock-group" role="group" aria-label="${p.name} 팀 고정">
+            <button type="button" class="lock-btn ${lock === "blue" ? "active-blue" : ""}" data-lock="blue" title="블루팀 고정">B</button>
+            <button type="button" class="lock-btn ${lock === "red" ? "active-red" : ""}" data-lock="red" title="레드팀 고정">R</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function initPoolEvents() {
+  const list = $("#player-pool-list");
+  list.addEventListener("change", (e) => {
+    const row = e.target.closest(".pool-item");
+    if (!row) return;
+    const name = row.dataset.player;
+    if (e.target.checked) state.selectedNames.add(name);
+    else {
+      state.selectedNames.delete(name);
+      state.locks.delete(name);
+    }
+    renderPlayerPool();
+  });
+
+  list.addEventListener("click", (e) => {
+    const removeBtn = e.target.closest(".pool-remove-btn");
+    if (removeBtn) {
+      const name = removeBtn.dataset.remove;
+      state.players = state.players.filter((p) => p.name !== name);
+      state.selectedNames.delete(name);
+      state.locks.delete(name);
+      renderSummary();
+      renderPlayerPool();
+      showToast(`${name} 팀원이 삭제되었습니다.`);
+      return;
+    }
+
+    const btn = e.target.closest(".lock-btn");
+    if (!btn) return;
+    const row = btn.closest(".pool-item");
+    const name = row.dataset.player;
+    const side = btn.dataset.lock;
+    if (!state.selectedNames.has(name)) {
+      state.selectedNames.add(name);
+    }
+    if (state.locks.get(name) === side) state.locks.delete(name);
+    else state.locks.set(name, side);
+    renderPlayerPool();
+  });
+
+  $$('[data-format]').forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$('[data-format]').forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.format = btn.dataset.format;
+      renderPlayerPool();
+    });
+  });
+
+  $$('input[name="balance-mode"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      state.balanceMode = radio.value;
+    });
+  });
+
+  $("#btn-select-all").addEventListener("click", () => {
+    state.players.forEach((p) => state.selectedNames.add(p.name));
+    renderPlayerPool();
+  });
+
+  $("#btn-select-none").addEventListener("click", () => {
+    state.selectedNames.clear();
+    state.locks.clear();
+    renderPlayerPool();
+  });
+
+  $("#btn-reset-locks").addEventListener("click", () => {
+    state.locks.clear();
+    renderPlayerPool();
+  });
+
+  $("#add-guest-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nameInput = $("#guest-name");
+    const name = nameInput.value.trim();
+    if (!name) return;
+    if (state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+      showToast("이미 존재하는 닉네임입니다.");
+      return;
+    }
+    const role = $("#guest-role").value;
+    const tierChoice = $("#guest-tier").value;
+    const tierKey = tierChoice === "AUTO" ? "PLATINUM" : tierChoice;
+    const opScore = TIER_META[tierKey].defaultScore;
+    state.players.push({
+      name,
+      games: 0,
+      wins: 0,
+      losses: 0,
+      winRate: 50,
+      kda: 2.5,
+      avgElim: 0,
+      dmgPerMin: 0,
+      healPerMin: 0,
+      mitPerMin: 0,
+      mainRole: role,
+      topHeroes: ["신규/임의"],
+      opScore,
+      tier: tierKey,
+      roles: { tank: 0, dps: 0, support: 0, [role]: 1 },
+      history: [],
+      isGuest: true
+    });
+    state.selectedNames.add(name);
+    nameInput.value = "";
+    renderSummary();
+    renderPlayerPool();
+    showToast(`${name} (${ROLE_META[role].label} · ${tierLabel(tierKey)}) 팀원이 추가되었습니다.`);
+  });
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateTeams() {
+  const teamSize = state.format === "6v6" ? 6 : 5;
+  const totalNeeded = teamSize * 2;
+  const selected = state.players.filter((p) => state.selectedNames.has(p.name));
+
+  if (selected.length < totalNeeded) {
+    showToast(`${state.format} 경기를 위해 최소 ${totalNeeded}명을 선택해주세요. (현재 ${selected.length}명)`);
+    return;
+  }
+
+  const lockedBlue = selected.filter((p) => state.locks.get(p.name) === "blue");
+  const lockedRed = selected.filter((p) => state.locks.get(p.name) === "red");
+
+  if (lockedBlue.length > teamSize || lockedRed.length > teamSize) {
+    showToast(`한 팀에 최대 ${teamSize}명까지만 고정할 수 있습니다.`);
+    return;
+  }
+
+  const unlocked = shuffle(selected.filter((p) => !state.locks.has(p.name)));
+  const needBlue = teamSize - lockedBlue.length;
+  const needRed = teamSize - lockedRed.length;
+
+  // Pick active unlocked players and bench any overflow
+  const activeUnlocked = unlocked.slice(0, needBlue + needRed);
+  const bench = unlocked.slice(needBlue + needRed);
+
+  let bestBlue = [];
+  let bestRed = [];
+
+  if (state.balanceMode === "pure") {
+    bestBlue = [...lockedBlue, ...activeUnlocked.slice(0, needBlue)];
+    bestRed = [...lockedRed, ...activeUnlocked.slice(needBlue)];
+  } else {
+    // Monte Carlo search over 800 random valid splits, keeping top candidates and picking randomly among top 5
+    const candidates = [];
+    const roleQuota = state.format === "6v6" ? { tank: 2, dps: 2, support: 2 } : { tank: 1, dps: 2, support: 2 };
+
+    for (let iter = 0; iter < 800; iter++) {
+      const pool = shuffle(activeUnlocked);
+      const blue = [...lockedBlue, ...pool.slice(0, needBlue)];
+      const red = [...lockedRed, ...pool.slice(needBlue)];
+
+      const blueAvg = blue.reduce((s, p) => s + p.opScore, 0) / teamSize;
+      const redAvg = red.reduce((s, p) => s + p.opScore, 0) / teamSize;
+      const scoreDiff = Math.abs(blueAvg - redAvg);
+
+      let penalty = scoreDiff * 10;
+      if (state.balanceMode === "role") {
+        const countRoles = (team) => {
+          const c = { tank: 0, dps: 0, support: 0 };
+          team.forEach((p) => c[p.mainRole]++);
+          return (
+            Math.abs(c.tank - roleQuota.tank) +
+            Math.abs(c.dps - roleQuota.dps) +
+            Math.abs(c.support - roleQuota.support)
+          );
+        };
+        penalty += (countRoles(blue) + countRoles(red)) * 18;
+      }
+
+      candidates.push({ blue, red, penalty });
+    }
+
+    candidates.sort((a, b) => a.penalty - b.penalty);
+    const topPool = candidates.slice(0, 6);
+    const chosen = topPool[Math.floor(Math.random() * topPool.length)];
+    bestBlue = chosen.blue;
+    bestRed = chosen.red;
+  }
+
+  // Sort each roster by Tank -> DPS -> Support for clean display
+  const roleOrder = { tank: 0, dps: 1, support: 2 };
+  bestBlue.sort((a, b) => roleOrder[a.mainRole] - roleOrder[b.mainRole]);
+  bestRed.sort((a, b) => roleOrder[a.mainRole] - roleOrder[b.mainRole]);
+
+  state.lastResult = { blue: bestBlue, red: bestRed, bench };
+  renderTeamsResult();
+}
+
+function renderTeamsResult() {
+  const res = state.lastResult;
+  if (!res) return;
+
+  const blueAvg = res.blue.reduce((s, p) => s + p.opScore, 0) / res.blue.length;
+  const redAvg = res.red.reduce((s, p) => s + p.opScore, 0) / res.red.length;
+  const diff = Math.abs(blueAvg - redAvg);
+
+  // Logistic win probability
+  const blueProb = Math.round((1 / (1 + Math.pow(10, (redAvg - blueAvg) / 14))) * 100);
+  const redProb = 100 - blueProb;
+
+  $("#balance-meter").hidden = false;
+  $("#blue-win-prob").textContent = `${blueProb}%`;
+  $("#red-win-prob").textContent = `${redProb}%`;
+  $("#balance-diff-pill").textContent = `OP 차이 ${diff.toFixed(1)}`;
+  $("#prob-bar-blue").style.width = `${blueProb}%`;
+  $("#prob-bar-red").style.width = `${redProb}%`;
+
+  $("#blue-team-meta").textContent = `평균 OP ${blueAvg.toFixed(1)}`;
+  $("#red-team-meta").textContent = `평균 OP ${redAvg.toFixed(1)}`;
+
+  const renderRoster = (team) =>
+    team
+      .map(
+        (p, idx) => `
+      <div class="roster-row" style="animation-delay: ${idx * 45}ms">
+        ${roleBadgeHTML(p.mainRole)}
+        <div class="roster-info">
+          <div class="roster-name-line">
+            <span class="roster-name">${p.name}</span>
+            <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
+          </div>
+          <div class="roster-sub">
+            ${p.isGuest ? `추가 팀원 · 임의 티어 ${tierLabel(p.tier)}` : `승률 ${p.winRate.toFixed(0)}% · KDA ${p.kda.toFixed(2)} · ${p.topHeroes.slice(0, 2).join(", ")}`}
+          </div>
+        </div>
+        <div class="roster-score">
+          <strong>${p.opScore.toFixed(1)}</strong>
+          <span>OP</span>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+
+  $("#blue-team-roster").innerHTML = renderRoster(res.blue);
+  $("#red-team-roster").innerHTML = renderRoster(res.red);
+
+  if (res.bench.length > 0) {
+    $("#bench-card").hidden = false;
+    $("#bench-count").textContent = String(res.bench.length);
+    $("#bench-list").innerHTML = res.bench
+      .map((p) => `<span class="bench-chip">${roleBadgeHTML(p.mainRole)} ${p.name} <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span></span>`)
+      .join("");
+  } else {
+    $("#bench-card").hidden = true;
+  }
+
+  $("#btn-copy-teams").disabled = false;
+}
+
+function initTeamRandomizer() {
+  $("#btn-roll-teams").addEventListener("click", generateTeams);
+
+  $("#btn-copy-teams").addEventListener("click", async () => {
+    if (!state.lastResult) return;
+    const { blue, red, bench } = state.lastResult;
+    const fmt = (p) => `[${ROLE_META[p.mainRole].label}] ${p.name} (${p.opScore.toFixed(1)})`;
+    const blueAvg = (blue.reduce((s, p) => s + p.opScore, 0) / blue.length).toFixed(1);
+    const redAvg = (red.reduce((s, p) => s + p.opScore, 0) / red.length).toFixed(1);
+
+    const lines = [
+      `🎮 **OW.GG 내전 팀 추첨 (${state.format})**`,
+      `🔵 **블루 팀 (평균 OP ${blueAvg})**`,
+      ...blue.map((p) => `  - ${fmt(p)}`),
+      `🔴 **레드 팀 (평균 OP ${redAvg})**`,
+      ...red.map((p) => `  - ${fmt(p)}`)
+    ];
+    if (bench.length > 0) {
+      lines.push(`👀 **대기/관전**: ${bench.map((p) => p.name).join(", ")}`);
+    }
+
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast("팀 구성이 클립보드에 복사되었습니다!");
+    } catch {
+      showToast("복사 권한이 없어 텍스트를 복사하지 못했습니다.");
+    }
+  });
+}
+
+// ==========================================
+// 7. Map Randomizer
+// ==========================================
+function getAvailableMaps() {
+  return MAPS.filter(
+    (m) =>
+      state.activeMapModes.has(m.mode) &&
+      !state.bannedMaps.has(m.name) &&
+      !(state.excludePlayed && m.played)
+  );
+}
+
+function renderMapPool(pickedName = null) {
+  const grid = $("#map-pool-grid");
+  const filtered = MAPS.filter((m) => state.activeMapModes.has(m.mode));
+
+  grid.innerHTML = filtered
+    .map((m) => {
+      const isBanned = state.bannedMaps.has(m.name) || (state.excludePlayed && m.played);
+      const isPicked = pickedName === m.name;
+      return `
+        <button type="button" class="map-chip ${isBanned ? "banned" : ""} ${isPicked ? "picked" : ""}" data-map="${m.name}" title="클릭하여 제외/복원">
+          <span class="map-chip-mode">${m.mode}${m.played ? " · 오늘 플레이" : ""}</span>
+          <span class="map-chip-name">${m.name}</span>
+        </button>
+      `;
+    })
+    .join("");
+}
+
+let mapSpinInterval = null;
+function spinMap(quick = false) {
+  const pool = getAvailableMaps();
+  if (pool.length === 0) {
+    showToast("추첨 가능한 맵이 없습니다. 필터나 제외 설정을 확인하세요.");
+    return;
+  }
+
+  clearInterval(mapSpinInterval);
+  const spotlight = $("#map-spotlight");
+  spotlight.classList.add("spinning");
+
+  let ticks = quick ? 8 : 14;
+  mapSpinInterval = setInterval(() => {
+    const temp = pool[Math.floor(Math.random() * pool.length)];
+    $("#spotlight-mode").textContent = temp.mode;
+    $("#spotlight-name").textContent = temp.name;
+    $("#spotlight-en").textContent = temp.en;
+    $("#quick-map-result").textContent = `[${temp.mode}] ${temp.name}`;
+    ticks -= 1;
+
+    if (ticks <= 0) {
+      clearInterval(mapSpinInterval);
+      spotlight.classList.remove("spinning");
+      const finalMap = pool[Math.floor(Math.random() * pool.length)];
+      $("#spotlight-mode").textContent = finalMap.mode;
+      $("#spotlight-name").textContent = finalMap.name;
+      $("#spotlight-en").textContent = finalMap.en;
+      $("#quick-map-result").textContent = `[${finalMap.mode}] ${finalMap.name}`;
+
+      state.mapHistory.unshift(finalMap);
+      renderMapPool(finalMap.name);
+      renderMapHistory();
+    }
+  }, 55);
+}
+
+function renderMapHistory() {
+  const list = $("#map-history-list");
+  if (state.mapHistory.length === 0) {
+    list.innerHTML = `<li class="empty-state">아직 추첨된 맵이 없습니다.</li>`;
+    return;
+  }
+  list.innerHTML = state.mapHistory
+    .slice(0, 15)
+    .map((m) => `<li><strong>${m.name}</strong> <span class="card-sub">(${m.mode})</span></li>`)
+    .join("");
+}
+
+function initMapRandomizer() {
+  renderMapPool();
+
+  $("#btn-spin-map").addEventListener("click", () => spinMap(false));
+  $("#btn-quick-map").addEventListener("click", () => spinMap(true));
+
+  $$("#map-mode-pills .mode-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const mode = pill.dataset.mode;
+      if (state.activeMapModes.has(mode)) {
+        if (state.activeMapModes.size === 1) {
+          showToast("최소 1개 이상의 모드를 선택해야 합니다.");
+          return;
+        }
+        state.activeMapModes.delete(mode);
+        pill.classList.remove("active");
+      } else {
+        state.activeMapModes.add(mode);
+        pill.classList.add("active");
+      }
+      renderMapPool();
+    });
+  });
+
+  $("#chk-exclude-played").addEventListener("change", (e) => {
+    state.excludePlayed = e.target.checked;
+    renderMapPool();
+  });
+
+  $("#btn-clear-map-bans").addEventListener("click", () => {
+    state.bannedMaps.clear();
+    state.excludePlayed = false;
+    $("#chk-exclude-played").checked = false;
+    renderMapPool();
+  });
+
+  $("#btn-clear-map-history").addEventListener("click", () => {
+    state.mapHistory = [];
+    renderMapHistory();
+  });
+
+  $("#map-pool-grid").addEventListener("click", (e) => {
+    const chip = e.target.closest(".map-chip");
+    if (!chip) return;
+    const name = chip.dataset.map;
+    if (state.bannedMaps.has(name)) state.bannedMaps.delete(name);
+    else state.bannedMaps.add(name);
+    renderMapPool();
+  });
+}
+
+// ==========================================
+// 8. Sortable Leaderboard Table (Modern Web Guidance)
+// ==========================================
+const collator = new Intl.Collator("ko", { numeric: true, sensitivity: "base" });
+
+function renderLeaderboard() {
+  const tbody = $("#leaderboard-tbody");
+  const filtered = state.players
+    .filter((p) => !p.isGuest)
+    .filter((p) => state.roleFilter === "all" || p.mainRole === state.roleFilter);
+
+  tbody.innerHTML = filtered
+    .map(
+      (p, idx) => `
+    <tr data-player="${p.name}" tabindex="0">
+      <td data-value="${idx + 1}">${idx + 1}</td>
+      <td data-value="${p.name}">
+        <span class="player-cell">
+          <span>${p.name}</span>
+          <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
+        </span>
+      </td>
+      <td data-value="${ROLE_META[p.mainRole].label}">${roleBadgeHTML(p.mainRole)}</td>
+      <td data-value="${p.opScore}"><strong>${p.opScore.toFixed(1)}</strong></td>
+      <td data-value="${p.winRate}">
+        <div class="winrate-bar-wrap">
+          <div class="winrate-bar"><div class="winrate-bar-fill" style="width:${p.winRate}%"></div></div>
+          <span>${p.wins}승 ${p.losses}패 (${p.winRate.toFixed(0)}%)</span>
+        </div>
+      </td>
+      <td data-value="${p.kda}"><strong>${p.kda.toFixed(2)}</strong></td>
+      <td data-value="${p.avgElim}">${p.avgElim.toFixed(1)}</td>
+      <td data-value="${p.dmgPerMin}">${Math.round(p.dmgPerMin).toLocaleString()}</td>
+      <td data-value="${p.healPerMin}">${Math.round(p.healPerMin).toLocaleString()}</td>
+      <td data-value="${p.mitPerMin}">${Math.round(p.mitPerMin).toLocaleString()}</td>
+    </tr>
+  `
+    )
+    .join("");
+}
+
+function initLeaderboard() {
+  renderLeaderboard();
+
+  const table = $("#leaderboard-table");
+  const tbody = $("#leaderboard-tbody");
+  const status = $("#table-sort-status");
+
+  function sortBy(button) {
+    const th = button.closest("th");
+    const direction = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+    for (const header of table.tHead.rows[0].cells) header.removeAttribute("aria-sort");
+    th.setAttribute("aria-sort", direction);
+
+    const index = th.cellIndex;
+    const type = th.dataset.type;
+    const factor = direction === "ascending" ? 1 : -1;
+    const val = (row) => row.cells[index].dataset.value ?? row.cells[index].textContent.trim();
+
+    const rows = [...tbody.rows].sort((a, b) =>
+      factor * (type === "number" ? Number(val(a)) - Number(val(b)) : collator.compare(val(a), val(b)))
+    );
+
+    const applyReorder = () => {
+      for (const row of rows) {
+        if (typeof tbody.moveBefore === "function") tbody.moveBefore(row, null);
+        else tbody.appendChild(row);
+      }
+    };
+
+    if (typeof table.startViewTransition === "function") {
+      table.startViewTransition(applyReorder);
+    } else {
+      applyReorder();
+    }
+
+    status.textContent = `${button.textContent.trim()} 기준 ${direction === "ascending" ? "오름차순" : "내림차순"} 정렬됨`;
+  }
+
+  table.addEventListener("command", (e) => {
+    if (e.command === "--sort") sortBy(e.source);
+  });
+
+  if (!("commandForElement" in HTMLButtonElement.prototype)) {
+    for (const btn of table.tHead.querySelectorAll('button[command="--sort"]')) {
+      btn.addEventListener("click", () => sortBy(btn));
+    }
+  }
+
+  $$("#leaderboard-role-filter .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$("#leaderboard-role-filter .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.roleFilter = btn.dataset.role;
+      renderLeaderboard();
+    });
+  });
+
+  tbody.addEventListener("click", (e) => {
+    const row = e.target.closest("tr");
+    if (row) openPlayerModal(row.dataset.player);
+  });
+
+  tbody.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      const row = e.target.closest("tr");
+      if (row) {
+        e.preventDefault();
+        openPlayerModal(row.dataset.player);
+      }
+    }
+  });
+}
+
+// ==========================================
+// 9. Match History Renderer
+// ==========================================
+function renderMatches() {
+  const container = $("#matches-container");
+  container.innerHTML = MATCHES.map((m) => {
+    const blueMvp = getMatchMvpName(m.blue, m.durationSec);
+    const redMvp = getMatchMvpName(m.red, m.durationSec);
+    const blueWon = m.winner === "blue";
+
+    const renderSide = (players, sideName, won, mvpName) => `
+      <div class="match-team-block ${won ? "win" : "lose"}">
+        <div class="match-team-label ${won ? "win-text" : "lose-text"}">
+          <span>${sideName} (${won ? "승리" : "패배"})</span>
+          <span>총 피해 ${players.reduce((s, p) => s + p.dmg, 0).toLocaleString()}</span>
+        </div>
+        <table class="match-player-table">
+          <thead>
+            <tr>
+              <th>플레이어</th>
+              <th>영웅</th>
+              <th>K/A/D</th>
+              <th>피해</th>
+              <th>치유</th>
+              <th>경감</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${players
+              .map((p) => {
+                const playerObj = state.players.find((x) => x.name === p.name);
+                const tBadge = playerObj ? `<span class="tier-badge tier-${playerObj.tier}">${tierLabel(playerObj.tier)}</span>` : "";
+                const badge = p.name === mvpName ? (won ? `<span class="mvp-badge">MVP</span>` : `<span class="ace-badge">ACE</span>`) : "";
+                return `
+                <tr>
+                  <td>${roleBadgeHTML(p.role)} <strong>${p.name}</strong> ${tBadge} ${badge}</td>
+                  <td>${p.hero}</td>
+                  <td>${p.elim}/${p.assist}/${p.death}</td>
+                  <td>${p.dmg.toLocaleString()}</td>
+                  <td>${p.heal.toLocaleString()}</td>
+                  <td>${p.mit.toLocaleString()}</td>
+                </tr>
+              `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    return `
+      <article class="card match-card">
+        <div class="match-header">
+          <div class="match-title-group">
+            <span class="match-map">#${m.id} ${m.map}</span>
+            <span class="match-pill">${m.mode}</span>
+            <span class="match-pill">${m.format}</span>
+            <span class="match-pill">⏱ ${m.duration}</span>
+          </div>
+          <span class="match-pill">${blueWon ? "🔵 블루팀 승리" : "🔴 레드팀 승리"}</span>
+        </div>
+        <div class="match-teams">
+          ${renderSide(m.blue, "블루팀", blueWon, blueMvp)}
+          ${renderSide(m.red, "레드팀", !blueWon, redMvp)}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+// ==========================================
+// 10. Player Detail Modal
+// ==========================================
+function openPlayerModal(name) {
+  const p = state.players.find((x) => x.name === name);
+  if (!p) return;
+
+  const dialog = $("#player-modal");
+  $("#modal-player-tier").className = `tier-badge tier-${p.tier}`;
+  $("#modal-player-tier").textContent = tierLabel(p.tier);
+  $("#modal-player-name").textContent = p.name;
+  $("#modal-player-sub").textContent = `${ROLE_META[p.mainRole].label} 주력 · 모스트: ${p.topHeroes.join(", ")}`;
+
+  $("#modal-player-body").innerHTML = `
+    <div class="modal-stat-grid">
+      <div class="modal-stat-box"><span>OP Score</span><strong>${p.opScore.toFixed(1)}</strong></div>
+      <div class="modal-stat-box"><span>전적 (승률)</span><strong>${p.wins}승 ${p.losses}패 (${p.winRate.toFixed(0)}%)</strong></div>
+      <div class="modal-stat-box"><span>평균 KDA</span><strong>${p.kda.toFixed(2)}</strong></div>
+      <div class="modal-stat-box"><span>분당 피해 / 치유</span><strong>${Math.round(p.dmgPerMin).toLocaleString()} / ${Math.round(p.healPerMin).toLocaleString()}</strong></div>
+    </div>
+    <div class="table-wrapper">
+      <table class="match-player-table">
+        <thead>
+          <tr>
+            <th>전장</th>
+            <th>결과</th>
+            <th>영웅</th>
+            <th>K/A/D</th>
+            <th>피해</th>
+            <th>치유</th>
+            <th>경감</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${p.history
+            .map(
+              (h) => `
+            <tr>
+              <td><strong>${h.map}</strong> (${h.duration})</td>
+              <td><strong style="color: ${h.won ? "var(--op-blue)" : "var(--op-red)"}">${h.won ? "승" : "패"}</strong></td>
+              <td>${roleBadgeHTML(h.role)} ${h.hero}</td>
+              <td>${h.elim}/${h.assist}/${h.death}</td>
+              <td>${h.dmg.toLocaleString()}</td>
+              <td>${h.heal.toLocaleString()}</td>
+              <td>${h.mit.toLocaleString()}</td>
+            </tr>
+          `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  dialog.showModal();
+}
+
+function initModal() {
+  const dialog = $("#player-modal");
+  $("#btn-close-modal").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+}
+
+// ==========================================
+// Boot
+// ==========================================
+initTabs();
+renderSummary();
+renderPlayerPool();
+initPoolEvents();
+initTeamRandomizer();
+initMapRandomizer();
+initLeaderboard();
+renderMatches();
+initModal();
