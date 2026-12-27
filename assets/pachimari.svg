@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Green octopus tentacles -->
+  <path d="M35 88C23 89 16 83 18 75C20 71 27 77 36 81Z" fill="#5CB85C" stroke="#2D5A27" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M46 95C37 104 30 107 28 100C27 95 36 91 44 88Z" fill="#68C868" stroke="#2D5A27" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M93 88C105 89 112 83 110 75C108 71 101 77 92 81Z" fill="#5CB85C" stroke="#2D5A27" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M82 95C91 104 98 107 100 100C101 95 92 91 84 88Z" fill="#68C868" stroke="#2D5A27" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M44 84C50 96 78 96 84 84L78 96C70 102 58 102 50 96Z" fill="#4CA64C" stroke="#2D5A27" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- Onion head -->
+  <path d="M64 14C67 24 77 30 85 38C96 49 99 65 94 78C88 91 77 95 64 95C51 95 40 91 34 78C29 65 32 49 43 38C51 30 61 24 64 14Z" fill="#F6F7E8" stroke="#3D3A35" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Soft cream face highlight -->
+  <ellipse cx="64" cy="65" rx="25" ry="21" fill="#FFFDF5"/>
+  <!-- Rosy blush cheeks -->
+  <ellipse cx="43" cy="68" rx="5.5" ry="3.8" fill="#F9A8B8" opacity="0.85"/>
+  <ellipse cx="85" cy="68" rx="5.5" ry="3.8" fill="#F9A8B8" opacity="0.85"/>
+  <!-- Happy dark eyes -->
+  <ellipse cx="50" cy="57" rx="4.5" ry="5.5" fill="#2B2825"/>
+  <ellipse cx="78" cy="57" rx="4.5" ry="5.5" fill="#2B2825"/>
+  <circle cx="48.5" cy="55" r="1.5" fill="#FFFFFF"/>
+  <circle cx="76.5" cy="55" r="1.5" fill="#FFFFFF"/>
+  <!-- Happy open mouth & pink tongue -->
+  <path d="M53 65C59 68 69 68 75 65C75 76 70 83 64 83C58 83 53 76 53 65Z" fill="#3B2328" stroke="#2B2825" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M56 72C60 70 68 70 72 72C70 79 67 81 64 81C61 81 58 79 56 72Z" fill="#E85A79"/>
+</svg>

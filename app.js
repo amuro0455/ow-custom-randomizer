@@ -163,7 +163,9 @@ const state = {
   bannedMaps: new Set(),
   excludePlayed: false,
   mapHistory: [],
-  currentMap: MAPS.find((m) => m.name === "왕의 길") || MAPS[0]
+  currentMap: MAPS.find((m) => m.name === "왕의 길") || MAPS[0],
+  searchedPlayerName: "돌리가제일좋아",
+  isAdmin: sessionStorage.getItem("purudang-admin") === "1"
 };
 
 state.players.forEach((p) => state.selectedNames.add(p.name));
@@ -189,8 +191,108 @@ function roleBadgeHTML(role) {
 }
 
 function heroAvatarHTML(heroName, size = "") {
-  const src = (HERO_PORTRAITS && HERO_PORTRAITS[heroName]) || "assets/mascot.svg";
-  return `<img class="hero-avatar ${size}" src="${src}" alt="${heroName || "플레이어"}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/mascot.svg'" />`;
+  const src = (HERO_PORTRAITS && HERO_PORTRAITS[heroName]) || "assets/pachimari.png";
+  return `<img class="hero-avatar ${size}" src="${src}" alt="${heroName || "플레이어"}" loading="lazy" onerror="this.src='assets/pachimari.png'" />`;
+}
+
+function updateAdminUI() {
+  const authBtn = $("#btn-admin-auth");
+  const authLabel = $("#admin-auth-label");
+  const rollBtn = $("#btn-roll-teams");
+  const addForm = $("#add-guest-form");
+
+  if (state.isAdmin) {
+    authBtn.classList.add("logged-in");
+    authLabel.textContent = "🔓 관리자 (로그아웃)";
+    rollBtn.textContent = "⇄ 팀 랜덤 돌리기";
+    rollBtn.classList.remove("admin-locked-area");
+    addForm.classList.remove("admin-locked-area");
+    addForm.querySelectorAll("input, select, button").forEach((el) => (el.disabled = false));
+  } else {
+    authBtn.classList.remove("logged-in");
+    authLabel.textContent = "🔒 관리자 로그인";
+    rollBtn.textContent = "🔒 팀 랜덤 돌리기 (관리자)";
+    rollBtn.classList.add("admin-locked-area");
+    addForm.classList.add("admin-locked-area");
+    addForm.querySelectorAll("input, select, button").forEach((el) => (el.disabled = true));
+  }
+}
+
+function requireAdmin(actionName) {
+  if (state.isAdmin) return true;
+  showToast(`${actionName}은(는) 관리자 로그인 후 이용할 수 있습니다.`);
+  openAdminModal();
+  return false;
+}
+
+function openAdminModal() {
+  const dialog = $("#admin-login-modal");
+  $("#admin-login-error").hidden = true;
+  $("#admin-id").value = "";
+  $("#admin-pw").value = "";
+  dialog.showModal();
+  $("#admin-id").focus();
+}
+
+function initAdminAuth() {
+  const dialog = $("#admin-login-modal");
+  updateAdminUI();
+
+  $("#btn-admin-auth").addEventListener("click", () => {
+    if (state.isAdmin) {
+      state.isAdmin = false;
+      sessionStorage.removeItem("purudang-admin");
+      updateAdminUI();
+      showToast("관리자 로그아웃되었습니다.");
+    } else {
+      openAdminModal();
+    }
+  });
+
+  $("#btn-close-admin-modal").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+
+  $("#admin-login-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = $("#admin-id").value.trim();
+    const pw = $("#admin-pw").value.trim();
+    if (id === "0103" && pw === "0103") {
+      state.isAdmin = true;
+      sessionStorage.setItem("purudang-admin", "1");
+      updateAdminUI();
+      dialog.close();
+      showToast("관리자 로그인 성공! 팀 랜덤 및 팀원 추가가 활성화되었습니다.");
+    } else {
+      $("#admin-login-error").hidden = false;
+    }
+  });
+
+  // Clicking disabled add-guest area prompts admin login
+  $("#add-guest-form").addEventListener("click", () => {
+    if (!state.isAdmin) requireAdmin("팀원 추가");
+  });
+}
+
+function initThemeToggle() {
+  const root = document.documentElement;
+  const btn = $("#btn-theme-toggle");
+  const label = $("#theme-toggle-label");
+
+  const applyTheme = (theme) => {
+    root.setAttribute("data-theme", theme);
+    label.textContent = theme === "light" ? "다크" : "라이트";
+  };
+
+  const saved = localStorage.getItem("purudang-theme") || "dark";
+  applyTheme(saved);
+
+  btn.addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    localStorage.setItem("purudang-theme", next);
+    applyTheme(next);
+  });
 }
 
 // ==========================================
@@ -225,7 +327,7 @@ function renderMvpTile() {
   if (!top) return;
 
   const topHero = top.topHeroes[0];
-  $("#mvp-avatar").src = (HERO_PORTRAITS && HERO_PORTRAITS[topHero]) || "assets/mascot.svg";
+  $("#mvp-avatar").src = (HERO_PORTRAITS && HERO_PORTRAITS[topHero]) || "assets/pachimari.png";
   $("#mvp-avatar").alt = topHero || top.name;
   $("#mvp-name").textContent = top.name;
   $("#mvp-tier").className = `tier-badge tier-${top.tier}`;
@@ -370,6 +472,7 @@ function initPoolEvents() {
 
   $("#add-guest-form").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (!requireAdmin("팀원 추가")) return;
     const nameInput = $("#guest-name");
     const name = nameInput.value.trim();
     if (!name) return;
@@ -550,7 +653,10 @@ function renderTeamsResult() {
 }
 
 function initTeamRandomizer() {
-  $("#btn-roll-teams").addEventListener("click", generateTeams);
+  $("#btn-roll-teams").addEventListener("click", () => {
+    if (!requireAdmin("팀 랜덤 돌리기")) return;
+    generateTeams();
+  });
 
   $("#btn-copy-teams").addEventListener("click", async () => {
     if (!state.lastResult) return;
@@ -857,9 +963,10 @@ function initLeaderboard() {
     });
   });
 
+  // Also clicking leaderboard rows opens the full Player Search tab for that player
   tbody.addEventListener("click", (e) => {
     const row = e.target.closest("tr");
-    if (row) openPlayerModal(row.dataset.player);
+    if (row) openPlayerProfile(row.dataset.player);
   });
 
   tbody.addEventListener("keydown", (e) => {
@@ -867,7 +974,7 @@ function initLeaderboard() {
       const row = e.target.closest("tr");
       if (row) {
         e.preventDefault();
-        openPlayerModal(row.dataset.player);
+        openPlayerProfile(row.dataset.player);
       }
     }
   });
@@ -944,7 +1051,291 @@ function renderMatches() {
 }
 
 // ==========================================
-// 10. Player Detail Modal
+// 10. Player Search, Position Stats & Most Heroes
+// ==========================================
+function buildPlayerDetailedStats(player) {
+  const byRole = {
+    tank: { games: 0, wins: 0, elim: 0, assist: 0, death: 0, dmg: 0, heal: 0, mit: 0, mins: 0, heroes: new Map() },
+    dps: { games: 0, wins: 0, elim: 0, assist: 0, death: 0, dmg: 0, heal: 0, mit: 0, mins: 0, heroes: new Map() },
+    support: { games: 0, wins: 0, elim: 0, assist: 0, death: 0, dmg: 0, heal: 0, mit: 0, mins: 0, heroes: new Map() }
+  };
+
+  for (const h of player.history) {
+    const match = MATCHES.find((m) => m.id === h.matchId);
+    const mins = match ? match.durationSec / 60 : 10;
+    const r = byRole[h.role];
+    if (!r) continue;
+    r.games += 1;
+    if (h.won) r.wins += 1;
+    r.elim += h.elim;
+    r.assist += h.assist;
+    r.death += h.death;
+    r.dmg += h.dmg;
+    r.heal += h.heal;
+    r.mit += h.mit;
+    r.mins += mins;
+
+    if (!r.heroes.has(h.hero)) {
+      r.heroes.set(h.hero, { hero: h.hero, games: 0, wins: 0, elim: 0, assist: 0, death: 0, dmg: 0, heal: 0, mit: 0 });
+    }
+    const hs = r.heroes.get(h.hero);
+    hs.games += 1;
+    if (h.won) hs.wins += 1;
+    hs.elim += h.elim;
+    hs.assist += h.assist;
+    hs.death += h.death;
+    hs.dmg += h.dmg;
+    hs.heal += h.heal;
+    hs.mit += h.mit;
+  }
+
+  return byRole;
+}
+
+function renderSearchPills() {
+  const real = state.players.filter((p) => !p.isGuest);
+  const datalist = $("#player-datalist");
+  if (datalist) {
+    datalist.innerHTML = real.map((p) => `<option value="${p.name}"></option>`).join("");
+  }
+
+  const pills = $("#search-player-pills");
+  if (!pills) return;
+  pills.innerHTML = real
+    .map(
+      (p) => `
+      <button type="button" class="search-pill-btn ${state.searchedPlayerName === p.name ? "active" : ""}" data-search-player="${p.name}">
+        ${heroAvatarHTML(p.topHeroes[0], "sm")}
+        <span>${p.name}</span>
+        <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
+      </button>
+    `
+    )
+    .join("");
+}
+
+function renderPlayerProfile(name) {
+  const real = state.players.filter((p) => !p.isGuest);
+  const p = real.find((x) => x.name.toLowerCase() === String(name).trim().toLowerCase()) || real[0];
+  if (!p) return;
+
+  state.searchedPlayerName = p.name;
+  renderSearchPills();
+
+  const container = $("#player-profile-view");
+  const byRole = buildPlayerDetailedStats(p);
+  const mainHero = p.topHeroes[0];
+  const mainPortrait = (HERO_PORTRAITS && HERO_PORTRAITS[mainHero]) || "assets/pachimari-ana.png";
+
+  const roleCardsHTML = ["tank", "dps", "support"]
+    .map((roleKey) => {
+      const r = byRole[roleKey];
+      const meta = ROLE_META[roleKey];
+      if (r.games === 0) {
+        return `
+          <article class="card role-most-card">
+            <div class="role-most-head">
+              ${roleBadgeHTML(roleKey)}
+              <span class="card-sub">0경기</span>
+            </div>
+            <div class="empty-state">플레이한 경기 기록이 없습니다.</div>
+          </article>
+        `;
+      }
+      const wr = ((r.wins / r.games) * 100).toFixed(0);
+      const kda = ((r.elim + r.assist) / Math.max(1, r.death)).toFixed(2);
+      const heroesList = [...r.heroes.values()]
+        .sort((a, b) => b.games - a.games || b.wins - a.wins)
+        .slice(0, 3);
+      const keyStatLabel = roleKey === "tank" ? "분당 경감" : roleKey === "support" ? "분당 치유" : "분당 피해";
+      const keyStatVal =
+        roleKey === "tank"
+          ? Math.round(r.mit / r.mins).toLocaleString()
+          : roleKey === "support"
+          ? Math.round(r.heal / r.mins).toLocaleString()
+          : Math.round(r.dmg / r.mins).toLocaleString();
+
+      return `
+        <article class="card role-most-card">
+          <div class="role-most-head">
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${roleBadgeHTML(roleKey)}
+              <strong>${meta.label} 포지션</strong>
+            </div>
+            <span class="card-sub">${r.games}전 ${r.wins}승 ${r.games - r.wins}패</span>
+          </div>
+          <div class="role-most-stats">
+            <div><span>승률</span><strong>${wr}%</strong></div>
+            <div><span>KDA</span><strong>${kda}</strong></div>
+            <div><span>${keyStatLabel}</span><strong>${keyStatVal}</strong></div>
+          </div>
+          <div class="most-hero-list">
+            <span class="card-sub" style="font-size:0.7rem;">포지션 모스트 TOP 3</span>
+            ${heroesList
+              .map((h) => {
+                const hWr = ((h.wins / h.games) * 100).toFixed(0);
+                const hKda = ((h.elim + h.assist) / Math.max(1, h.death)).toFixed(2);
+                return `
+                  <div class="most-hero-row">
+                    <div class="most-hero-left">
+                      ${heroAvatarHTML(h.hero, "sm")}
+                      <div>
+                        <div class="most-hero-name">${h.hero}</div>
+                        <div class="most-hero-sub">${h.games}경기 · ${h.wins}승 ${h.games - h.wins}패</div>
+                      </div>
+                    </div>
+                    <div class="most-hero-right">
+                      <strong>${hWr}%</strong>
+                      <div class="most-hero-sub">KDA ${hKda}</div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  const historyHTML = [...p.history]
+    .reverse()
+    .map((h) => {
+      const m = MATCHES.find((x) => x.id === h.matchId);
+      const mapObj = MAPS.find((x) => x.name === h.map);
+      const kda = ((h.elim + h.assist) / Math.max(1, h.death)).toFixed(2);
+      return `
+        <div class="profile-match-row ${h.won ? "win" : "lose"}">
+          <div class="pm-map-info">
+            <img class="pm-map-thumb" src="${(mapObj && mapObj.image) || ""}" alt="${h.map}" />
+            <div>
+              <strong style="font-size:0.82rem;">#${h.matchId} ${h.map}</strong>
+              <div class="most-hero-sub">${h.mode} · ${h.format} · ${h.duration}</div>
+            </div>
+          </div>
+          <div class="pm-hero-info">
+            ${heroAvatarHTML(h.hero)}
+            <div>
+              <div style="display:flex;align-items:center;gap:5px;">
+                ${roleBadgeHTML(h.role)}
+                <strong style="font-size:0.84rem;">${h.hero}</strong>
+                <strong style="font-size:0.74rem;color:${h.won ? "var(--op-blue-team)" : "var(--op-red)"};">${h.won ? "승리" : "패배"}</strong>
+              </div>
+              <div class="most-hero-sub">${m ? `매치 #${m.id}` : ""}</div>
+            </div>
+          </div>
+          <div class="pm-kda">
+            <strong style="font-size:0.86rem;">${h.elim} / ${h.assist} / ${h.death}</strong>
+            <div class="most-hero-sub">KDA ${kda}</div>
+          </div>
+          <div class="pm-numbers">
+            <div class="pm-stat-col"><span>피해</span><strong>${h.dmg.toLocaleString()}</strong></div>
+            <div class="pm-stat-col"><span>치유</span><strong>${h.heal.toLocaleString()}</strong></div>
+            <div class="pm-stat-col"><span>경감</span><strong>${h.mit.toLocaleString()}</strong></div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  container.innerHTML = `
+    <article class="card profile-hero-card">
+      <div class="profile-identity">
+        <img class="profile-avatar" src="${mainPortrait}" alt="${mainHero}" />
+        <div>
+          <div class="profile-name-line">
+            <h3>${p.name}</h3>
+            <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
+            ${roleBadgeHTML(p.mainRole)}
+          </div>
+          <p class="card-sub">주력 영웅: ${p.topHeroes.join(" · ")} (통계 기준: 경기 기록 스샷 기준)</p>
+        </div>
+      </div>
+
+      <div class="profile-kpi-strip">
+        <div class="profile-kpi-box"><span>OP Score</span><strong style="color:var(--amber)">${p.opScore.toFixed(1)}</strong></div>
+        <div class="profile-kpi-box"><span>전적 / 승률</span><strong>${p.wins}승 ${p.losses}패 (${p.winRate.toFixed(0)}%)</strong></div>
+        <div class="profile-kpi-box"><span>평균 KDA</span><strong>${p.kda.toFixed(2)}</strong></div>
+        <div class="profile-kpi-box"><span>분당 피해 / 치유</span><strong>${Math.round(p.dmgPerMin).toLocaleString()} / ${Math.round(p.healPerMin).toLocaleString()}</strong></div>
+        <div class="profile-kpi-box"><span>분당 경감</span><strong>${Math.round(p.mitPerMin).toLocaleString()}</strong></div>
+      </div>
+    </article>
+
+    <div class="role-most-grid">
+      ${roleCardsHTML}
+    </div>
+
+    <article class="card">
+      <div class="card-header">
+        <div>
+          <h3>최근 내전 경기 기록 (${p.history.length}경기)</h3>
+          <p class="card-sub">통계 기준: 경기 기록 스샷 기준</p>
+        </div>
+      </div>
+      <div class="profile-history-list">
+        ${historyHTML}
+      </div>
+    </article>
+  `;
+}
+
+function openPlayerProfile(name) {
+  const real = state.players.filter((p) => !p.isGuest);
+  const found = real.find((p) => p.name.toLowerCase() === String(name).trim().toLowerCase());
+  if (!found) {
+    showToast(`'${name}' 플레이어를 찾을 수 없습니다.`);
+    return;
+  }
+  switchTab("tab-search");
+  renderPlayerProfile(found.name);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function initPlayerSearch() {
+  renderPlayerProfile(state.searchedPlayerName);
+
+  $("#search-player-pills").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-search-player]");
+    if (btn) renderPlayerProfile(btn.dataset.searchPlayer);
+  });
+
+  $("#profile-search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = $("#profile-search-input").value.trim();
+    if (!val) return;
+    const match = state.players.find((p) => !p.isGuest && p.name.toLowerCase().includes(val.toLowerCase()));
+    if (!match) {
+      showToast(`'${val}' 플레이어를 찾을 수 없습니다.`);
+      return;
+    }
+    renderPlayerProfile(match.name);
+  });
+
+  $("#topbar-search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = $("#topbar-search-input").value.trim();
+    if (!val) return;
+    const match = state.players.find((p) => !p.isGuest && p.name.toLowerCase().includes(val.toLowerCase()));
+    if (!match) {
+      showToast(`'${val}' 플레이어를 찾을 수 없습니다.`);
+      return;
+    }
+    openPlayerProfile(match.name);
+    $("#topbar-search-input").value = "";
+  });
+
+  $("#topbar-search-input").addEventListener("change", (e) => {
+    const val = e.target.value.trim();
+    const exact = state.players.find((p) => !p.isGuest && p.name === val);
+    if (exact) {
+      openPlayerProfile(exact.name);
+      e.target.value = "";
+    }
+  });
+}
+
+// ==========================================
+// 11. Player Detail Modal (Legacy fallback)
 // ==========================================
 function openPlayerModal(name) {
   const p = state.players.find((x) => x.name === name);
@@ -1011,6 +1402,8 @@ function initModal() {
 // ==========================================
 // Boot
 // ==========================================
+initThemeToggle();
+initAdminAuth();
 initTabs();
 renderMvpTile();
 renderPlayerPool();
@@ -1018,6 +1411,7 @@ initPoolEvents();
 initTeamRandomizer();
 initMapRandomizer();
 initLeaderboard();
+initPlayerSearch();
 renderMatches();
 initModal();
 // Run initial balanced preview on boot so Bento looks populated immediately

@@ -1,31 +1,43 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="dark" />
-  <title>푸르당.GG — 인생은푸르당 내전 전적 &amp; 팀·맵 랜덤</title>
-  <link rel="stylesheet" href="styles.css?v=20261227c" />
+  <meta name="color-scheme" content="dark light" />
+  <title>푸르당.GG — 파치마리와 즐겜!</title>
+  <link rel="icon" type="image/png" href="assets/pachimari-ana.png" />
+  <link rel="stylesheet" href="styles.css?v=20261227p" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <img class="brand-mascot" src="assets/mascot.svg" alt="푸르당이 마스코트" />
+        <img id="brand-mascot-img" class="brand-mascot" src="assets/pachimari-ana.png" alt="아나 파치마리 로고" />
         <div class="brand-text">
           <strong>푸르당.GG</strong>
-          <span>인생은푸르당 내전 · 오늘도 즐겜!</span>
+          <span>파치마리와 즐겜!</span>
         </div>
       </div>
 
       <nav class="nav-tabs" role="tablist" aria-label="메인 메뉴">
         <button type="button" class="nav-tab" id="tab-randomizer" role="tab" aria-selected="true">팀 랜덤</button>
+        <button type="button" class="nav-tab" id="tab-search" role="tab" aria-selected="false">전적 검색</button>
         <button type="button" class="nav-tab" id="tab-maps" role="tab" aria-selected="false">맵 랜덤</button>
         <button type="button" class="nav-tab" id="tab-leaderboard" role="tab" aria-selected="false">내전 랭킹</button>
         <button type="button" class="nav-tab" id="tab-matches" role="tab" aria-selected="false">경기 기록</button>
       </nav>
 
       <div class="topbar-actions">
+        <form class="topbar-search" id="topbar-search-form" role="search">
+          <input type="search" id="topbar-search-input" list="player-datalist" placeholder="플레이어 전적 검색..." aria-label="플레이어 전적 검색" />
+          <datalist id="player-datalist"></datalist>
+        </form>
+        <button type="button" class="admin-auth-btn" id="btn-admin-auth" aria-label="관리자 로그인">
+          <span id="admin-auth-label">🔒 관리자 로그인</span>
+        </button>
+        <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="다크/라이트 모드 전환" title="다크/라이트 모드 전환">
+          <span id="theme-toggle-label">라이트</span>
+        </button>
         <span class="format-label">경기 방식</span>
         <div class="segmented top-format" role="group" aria-label="매치 포맷">
           <button type="button" class="seg-btn active" data-format="6v6">6v6</button>
@@ -190,14 +202,17 @@
         </article>
 
         <!-- TILE 4: Season MVP & Top Performers -->
-        <article class="card bento-mvp">
+        <article class="card bento-mvp pachimari-card">
           <div class="card-header">
-            <h2>시즌 MVP</h2>
-            <span class="season-pill">2026.12.26 내전</span>
+            <div class="pachi-title-wrap">
+              <img class="pachi-mini" src="assets/pachimari-zen.png" alt="초월 파치마리" />
+              <h2>오늘의 MVP</h2>
+            </div>
+            <span class="season-pill">경기 기록 기준</span>
           </div>
 
           <div class="mvp-hero" id="mvp-hero">
-            <img id="mvp-avatar" class="mvp-hero-avatar" src="assets/mascot.svg" alt="MVP 영웅" referrerpolicy="no-referrer" />
+            <img id="mvp-avatar" class="mvp-hero-avatar" src="assets/pachimari.png" alt="MVP 영웅" referrerpolicy="no-referrer" />
             <div class="mvp-hero-info">
               <div class="mvp-name-row">
                 <strong id="mvp-name">-</strong>
@@ -229,6 +244,31 @@
             내전 랭킹 전체 보기
           </button>
         </article>
+      </div>
+    </section>
+
+    <!-- TAB 1.5: PLAYER SEARCH & STATS -->
+    <section id="panel-search" role="tabpanel" aria-labelledby="tab-search" class="tab-panel" hidden>
+      <div class="panel-shell search-layout">
+        <div class="card search-bar-card">
+          <div class="search-bar-row">
+            <div>
+              <h2>플레이어 전적 검색</h2>
+              <p class="card-sub">통계 기준: 경기 기록 스샷 기준</p>
+            </div>
+            <form class="profile-search-form" id="profile-search-form">
+              <input type="search" id="profile-search-input" list="player-datalist" placeholder="닉네임 입력 또는 아래에서 선택..." />
+              <button type="submit" class="btn-amber btn-sm">검색</button>
+            </form>
+          </div>
+          <div class="search-player-pills" id="search-player-pills">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div id="player-profile-view" class="player-profile-view">
+          <!-- Populated by JS -->
+        </div>
       </div>
     </section>
 
@@ -299,8 +339,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>인생은푸르당 내전 통합 랭킹 &amp; 지표</h2>
-              <p class="card-sub">6경기 데이터를 분당 지표와 승률로 정규화한 OP Score 기준입니다. 행을 클릭하면 상세 전적을 볼 수 있습니다.</p>
+              <h2>푸르당.GG 내전 통합 랭킹 &amp; 지표</h2>
+              <p class="card-sub">통계 기준: 경기 기록 스샷 기준 · 행을 클릭하면 상세 전적을 볼 수 있습니다.</p>
             </div>
             <div class="role-filter-group" id="leaderboard-role-filter">
               <button type="button" class="seg-btn active" data-role="all">전체</button>
@@ -339,7 +379,7 @@
           <div class="card-header">
             <div>
               <h2>티어 &amp; OP Score 산정 기준</h2>
-              <p class="card-sub">내전 6경기 실제 지표 기반 티어와 신규 팀원 임의 티어 환산 기준입니다.</p>
+              <p class="card-sub">통계 기준: 경기 기록 스샷 기준 · 신규 팀원 임의 티어 환산 기준입니다.</p>
             </div>
           </div>
           <div class="criteria-grid">
@@ -377,6 +417,29 @@
     </section>
   </main>
 
+  <!-- Admin Login Modal -->
+  <dialog id="admin-login-modal" class="opgg-dialog admin-dialog" aria-labelledby="admin-modal-title">
+    <div class="dialog-header">
+      <div class="dialog-title-wrap">
+        <h2 id="admin-modal-title">🔒 관리자 로그인</h2>
+      </div>
+      <button type="button" class="btn-icon-close" id="btn-close-admin-modal" aria-label="닫기">✕</button>
+    </div>
+    <form class="dialog-body admin-login-form" id="admin-login-form">
+      <p class="card-sub">팀 랜덤 돌리기 및 팀원 추가는 관리자 전용 기능입니다.</p>
+      <div class="admin-field">
+        <label for="admin-id">아이디</label>
+        <input type="text" id="admin-id" placeholder="관리자 아이디 입력" autocomplete="username" required />
+      </div>
+      <div class="admin-field">
+        <label for="admin-pw">비밀번호</label>
+        <input type="password" id="admin-pw" placeholder="비밀번호 입력" autocomplete="current-password" required />
+      </div>
+      <p class="admin-error" id="admin-login-error" hidden>아이디 또는 비밀번호가 일치하지 않습니다.</p>
+      <button type="submit" class="btn-amber btn-full">로그인</button>
+    </form>
+  </dialog>
+
   <!-- Player Detail Modal -->
   <dialog id="player-modal" class="opgg-dialog" aria-labelledby="modal-player-name">
     <div class="dialog-header">
@@ -394,7 +457,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=20261227c"></script>
-  <script src="app.js?v=20261227c"></script>
+  <script src="data.js?v=20261227p"></script>
+  <script src="app.js?v=20261227p"></script>
 </body>
 </html>
