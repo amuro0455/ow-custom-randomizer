@@ -3,6 +3,32 @@ const { MATCHES, MAPS, ROLE_META } = window.OW_DATA;
 // ==========================================
 // 1. Stats Aggregation & OP Score Engine
 // ==========================================
+const TIER_META = {
+  CHALLENGER: { label: "챌린저", defaultScore: 94 },
+  GM: { label: "그마", defaultScore: 88 },
+  MASTER: { label: "마스터", defaultScore: 79 },
+  DIAMOND: { label: "다이아", defaultScore: 70 },
+  PLATINUM: { label: "플래티넘", defaultScore: 63 },
+  GOLD: { label: "골드", defaultScore: 56 },
+  SILVER: { label: "실버", defaultScore: 46 },
+  BRONZE: { label: "브론즈", defaultScore: 38 }
+};
+
+function getTier(score) {
+  if (score >= 92) return "CHALLENGER";
+  if (score >= 85) return "GM";
+  if (score >= 75) return "MASTER";
+  if (score >= 65) return "DIAMOND";
+  if (score >= 60) return "PLATINUM";
+  if (score >= 50) return "GOLD";
+  if (score >= 40) return "SILVER";
+  return "BRONZE";
+}
+
+function tierLabel(tier) {
+  return (TIER_META[tier] && TIER_META[tier].label) || tier;
+}
+
 function computePlayers() {
   const map = new Map();
 
@@ -25,7 +51,6 @@ function computePlayers() {
             mit: 0,
             totalMinutes: 0,
             roles: { tank: 0, dps: 0, support: 0 },
-            roleWins: { tank: 0, dps: 0, support: 0 },
             heroes: new Map(),
             history: []
           });
@@ -42,7 +67,6 @@ function computePlayers() {
         st.mit += p.mit;
         st.totalMinutes += minutes;
         st.roles[p.role] += 1;
-        if (won) st.roleWins[p.role] += 1;
         st.heroes.set(p.hero, (st.heroes.get(p.hero) || 0) + 1);
         st.history.push({
           matchId: match.id,
@@ -59,7 +83,6 @@ function computePlayers() {
     processTeam(match.red, "red");
   }
 
-  // First pass: derived per-minute rates
   const players = [...map.values()].map((p) => {
     const winRate = (p.wins / p.games) * 100;
     const kda = (p.elim + p.assist) / Math.max(1, p.death);
@@ -88,14 +111,12 @@ function computePlayers() {
     };
   });
 
-  // Compute lobby averages for normalized OP Score
   const avgKda = players.reduce((s, p) => s + p.kda, 0) / players.length;
   const avgDmg = players.reduce((s, p) => s + p.dmgPerMin, 0) / players.length;
   const avgHeal = players.reduce((s, p) => s + p.healPerMin, 0) / players.length;
   const avgMit = players.reduce((s, p) => s + p.mitPerMin, 0) / players.length;
 
   for (const p of players) {
-    // Role-aware impact index: everyone gets credit for KDA + WinRate + normalized DMG/HEAL/MIT
     const kdaScore = (p.kda / avgKda) * 24;
     const winScore = (p.winRate / 100) * 28;
     const impactScore =
@@ -103,7 +124,6 @@ function computePlayers() {
       (p.healPerMin / Math.max(1, avgHeal)) * 10 +
       (p.mitPerMin / Math.max(1, avgMit)) * 8;
 
-    // Scale nicely around ~55..95
     const raw = 22 + kdaScore * 0.72 + winScore * 0.85 + impactScore * 0.7;
     p.opScore = Math.round(Math.min(99, Math.max(40, raw)) * 10) / 10;
     p.tier = getTier(p.opScore);
@@ -111,32 +131,6 @@ function computePlayers() {
 
   players.sort((a, b) => b.opScore - a.opScore);
   return players;
-}
-
-const TIER_META = {
-  CHALLENGER: { label: "챌린저", defaultScore: 94 },
-  GM: { label: "그마", defaultScore: 88 },
-  MASTER: { label: "마스터", defaultScore: 79 },
-  DIAMOND: { label: "다이아", defaultScore: 70 },
-  PLATINUM: { label: "플래티넘", defaultScore: 63 },
-  GOLD: { label: "골드", defaultScore: 56 },
-  SILVER: { label: "실버", defaultScore: 46 },
-  BRONZE: { label: "브론즈", defaultScore: 38 }
-};
-
-function getTier(score) {
-  if (score >= 92) return "CHALLENGER";
-  if (score >= 85) return "GM";
-  if (score >= 75) return "MASTER";
-  if (score >= 65) return "DIAMOND";
-  if (score >= 60) return "PLATINUM";
-  if (score >= 50) return "GOLD";
-  if (score >= 40) return "SILVER";
-  return "BRONZE";
-}
-
-function tierLabel(tier) {
-  return (TIER_META[tier] && TIER_META[tier].label) || tier;
 }
 
 function getMatchMvpName(teamPlayers, durationSec) {
@@ -160,7 +154,7 @@ function getMatchMvpName(teamPlayers, durationSec) {
 const state = {
   players: computePlayers(),
   selectedNames: new Set(),
-  locks: new Map(), // name -> 'blue' | 'red'
+  locks: new Map(),
   format: "6v6",
   balanceMode: "balanced",
   lastResult: null,
@@ -168,7 +162,8 @@ const state = {
   activeMapModes: new Set(["쟁탈", "호위", "혼합", "밀기", "플래시포인트", "격돌"]),
   bannedMaps: new Set(),
   excludePlayed: false,
-  mapHistory: []
+  mapHistory: [],
+  currentMap: MAPS.find((m) => m.name === "왕의 길") || MAPS[0]
 };
 
 state.players.forEach((p) => state.selectedNames.add(p.name));
@@ -196,66 +191,93 @@ function roleBadgeHTML(role) {
 // ==========================================
 // 4. Tabs
 // ==========================================
-function initTabs() {
+function switchTab(tabId) {
   const tabs = $$('[role="tab"]');
   const panels = $$('[role="tabpanel"]');
+  tabs.forEach((t) => t.setAttribute("aria-selected", String(t.id === tabId)));
+  const targetId = `panel-${tabId.replace("tab-", "")}`;
+  panels.forEach((p) => {
+    p.hidden = p.id !== targetId;
+  });
+}
 
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
-      const targetId = `panel-${tab.id.replace("tab-", "")}`;
-      panels.forEach((p) => {
-        p.hidden = p.id !== targetId;
-      });
-    });
+function initTabs() {
+  $$('[role="tab"]').forEach((tab) => {
+    tab.addEventListener("click", () => switchTab(tab.id));
+  });
+  $("#btn-goto-leaderboard").addEventListener("click", () => {
+    switchTab("tab-leaderboard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 }
 
 // ==========================================
-// 5. Summary Strip
+// 5. Season MVP Bento Tile
 // ==========================================
-function renderSummary() {
-  const realPlayers = state.players.filter((p) => !p.isGuest);
-  const topOp = [...realPlayers].sort((a, b) => b.opScore - a.opScore)[0];
-  const topKda = [...realPlayers].sort((a, b) => b.kda - a.kda)[0];
-  const avgOp = realPlayers.reduce((s, p) => s + p.opScore, 0) / realPlayers.length;
+function renderMvpTile() {
+  const real = state.players.filter((p) => !p.isGuest);
+  const top = real[0];
+  if (!top) return;
 
-  $("#stat-total-matches").textContent = String(MATCHES.length);
-  $("#stat-total-players").textContent = `${state.players.length}명`;
-  $("#stat-top-player").textContent = `${topOp.name} (${topOp.opScore})`;
-  $("#stat-top-player-sub").textContent = `${topOp.wins}승 ${topOp.losses}패 · 승률 ${topOp.winRate.toFixed(0)}%`;
-  $("#stat-top-kda").textContent = `${topKda.name} (${topKda.kda.toFixed(2)})`;
-  $("#stat-top-kda-sub").textContent = `${topKda.elim}처치 ${topKda.assist}도움 ${topKda.death}죽음`;
+  $("#mvp-name").textContent = top.name;
+  $("#mvp-tier").className = `tier-badge tier-${top.tier}`;
+  $("#mvp-tier").textContent = tierLabel(top.tier);
+  $("#mvp-sub").textContent = `${ROLE_META[top.mainRole].label} · ${top.games}전 ${top.wins}승 ${top.losses}패`;
+  $("#mvp-op").textContent = top.opScore.toFixed(1);
+  $("#mvp-wr").textContent = `${top.winRate.toFixed(1)}%`;
 
-  const avgSub = document.querySelector("#stat-total-players + .summary-sub");
-  if (avgSub) avgSub.textContent = `평균 OP Score ${avgOp.toFixed(1)}`;
+  $("#mvp-runners").innerHTML = real
+    .slice(1, 4)
+    .map(
+      (p, i) => `
+      <div class="mvp-runner-row">
+        <div class="mvp-runner-left">
+          <span class="mvp-rank-num">${i + 2}</span>
+          <strong>${p.name}</strong>
+          <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
+        </div>
+        <strong style="font-variant-numeric: tabular-nums;">${p.opScore.toFixed(1)}</strong>
+      </div>
+    `
+    )
+    .join("");
 }
 
 // ==========================================
-// 6. Player Pool & Team Randomizer
+// 6. 3x4 Player Matrix & Team Randomizer
 // ==========================================
 function renderPlayerPool() {
   const container = $("#player-pool-list");
-  const needed = state.format === "6v6" ? 12 : 10;
-  $("#selected-count-badge").textContent = `${state.selectedNames.size} / ${needed} 필요`;
+  const selected = state.players.filter((p) => state.selectedNames.has(p.name));
+  $("#selected-count-badge").textContent = `${selected.length}명 참가 중`;
+
+  const counts = { tank: 0, dps: 0, support: 0 };
+  selected.forEach((p) => counts[p.mainRole]++);
+  $("#pool-role-summary").textContent = `돌격 ${counts.tank} · 공격 ${counts.dps} · 지원 ${counts.support}`;
 
   container.innerHTML = state.players
     .map((p) => {
       const checked = state.selectedNames.has(p.name);
       const lock = state.locks.get(p.name);
       return `
-        <div class="pool-item ${checked ? "" : "excluded"}" data-player="${p.name}">
-          <input type="checkbox" ${checked ? "checked" : ""} aria-label="${p.name} 참가 선택" />
-          <div class="pool-name-wrap">
+        <div class="matrix-card ${checked ? "" : "excluded"}" data-player="${p.name}" tabindex="0">
+          <div class="matrix-top">
             ${roleBadgeHTML(p.mainRole)}
-            <span class="pool-name">${p.name}</span>
-            <span class="tier-badge tier-${p.tier}" title="OP Score ${p.opScore.toFixed(1)}">${tierLabel(p.tier)}</span>
-            ${p.isGuest ? `<button type="button" class="pool-remove-btn" data-remove="${p.name}" title="팀원 삭제" aria-label="${p.name} 삭제">✕</button>` : ""}
+            <span class="matrix-op">${p.opScore.toFixed(1)}</span>
           </div>
-          <span class="pool-op-score">${p.opScore.toFixed(1)}</span>
-          <div class="lock-group" role="group" aria-label="${p.name} 팀 고정">
-            <button type="button" class="lock-btn ${lock === "blue" ? "active-blue" : ""}" data-lock="blue" title="블루팀 고정">B</button>
-            <button type="button" class="lock-btn ${lock === "red" ? "active-red" : ""}" data-lock="red" title="레드팀 고정">R</button>
+          <div class="matrix-mid">
+            <div class="matrix-name-wrap">
+              <span class="matrix-name">${p.name}</span>
+              <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
+            </div>
+            <div class="matrix-locks">
+              ${p.isGuest ? `<button type="button" class="pool-remove-btn" data-remove="${p.name}" title="삭제">✕</button>` : ""}
+              <button type="button" class="lock-btn ${lock === "blue" ? "active-blue" : ""}" data-lock="blue" title="블루팀 고정">B</button>
+              <button type="button" class="lock-btn ${lock === "red" ? "active-red" : ""}" data-lock="red" title="레드팀 고정">R</button>
+            </div>
+          </div>
+          <div class="matrix-bar-track">
+            <div class="matrix-bar-fill" style="width: ${Math.min(100, p.opScore)}%"></div>
           </div>
         </div>
       `;
@@ -265,41 +287,42 @@ function renderPlayerPool() {
 
 function initPoolEvents() {
   const list = $("#player-pool-list");
-  list.addEventListener("change", (e) => {
-    const row = e.target.closest(".pool-item");
-    if (!row) return;
-    const name = row.dataset.player;
-    if (e.target.checked) state.selectedNames.add(name);
-    else {
-      state.selectedNames.delete(name);
-      state.locks.delete(name);
-    }
-    renderPlayerPool();
-  });
 
   list.addEventListener("click", (e) => {
     const removeBtn = e.target.closest(".pool-remove-btn");
     if (removeBtn) {
+      e.stopPropagation();
       const name = removeBtn.dataset.remove;
       state.players = state.players.filter((p) => p.name !== name);
       state.selectedNames.delete(name);
       state.locks.delete(name);
-      renderSummary();
       renderPlayerPool();
       showToast(`${name} 팀원이 삭제되었습니다.`);
       return;
     }
 
-    const btn = e.target.closest(".lock-btn");
-    if (!btn) return;
-    const row = btn.closest(".pool-item");
-    const name = row.dataset.player;
-    const side = btn.dataset.lock;
-    if (!state.selectedNames.has(name)) {
+    const lockBtn = e.target.closest(".lock-btn");
+    if (lockBtn) {
+      e.stopPropagation();
+      const card = lockBtn.closest(".matrix-card");
+      const name = card.dataset.player;
+      const side = lockBtn.dataset.lock;
+      if (!state.selectedNames.has(name)) state.selectedNames.add(name);
+      if (state.locks.get(name) === side) state.locks.delete(name);
+      else state.locks.set(name, side);
+      renderPlayerPool();
+      return;
+    }
+
+    const card = e.target.closest(".matrix-card");
+    if (!card) return;
+    const name = card.dataset.player;
+    if (state.selectedNames.has(name)) {
+      state.selectedNames.delete(name);
+      state.locks.delete(name);
+    } else {
       state.selectedNames.add(name);
     }
-    if (state.locks.get(name) === side) state.locks.delete(name);
-    else state.locks.set(name, side);
     renderPlayerPool();
   });
 
@@ -308,6 +331,7 @@ function initPoolEvents() {
       $$('[data-format]').forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.format = btn.dataset.format;
+      $("#balance-format-sub").textContent = state.format === "6v6" ? "6v6 · 2돌 2딜 2힐" : "5v5 · 1돌 2딜 2힐";
       renderPlayerPool();
     });
   });
@@ -347,6 +371,7 @@ function initPoolEvents() {
     const tierChoice = $("#guest-tier").value;
     const tierKey = tierChoice === "AUTO" ? "PLATINUM" : tierChoice;
     const opScore = TIER_META[tierKey].defaultScore;
+
     state.players.push({
       name,
       games: 0,
@@ -368,7 +393,6 @@ function initPoolEvents() {
     });
     state.selectedNames.add(name);
     nameInput.value = "";
-    renderSummary();
     renderPlayerPool();
     showToast(`${name} (${ROLE_META[role].label} · ${tierLabel(tierKey)}) 팀원이 추가되었습니다.`);
   });
@@ -405,7 +429,6 @@ function generateTeams() {
   const needBlue = teamSize - lockedBlue.length;
   const needRed = teamSize - lockedRed.length;
 
-  // Pick active unlocked players and bench any overflow
   const activeUnlocked = unlocked.slice(0, needBlue + needRed);
   const bench = unlocked.slice(needBlue + needRed);
 
@@ -416,7 +439,6 @@ function generateTeams() {
     bestBlue = [...lockedBlue, ...activeUnlocked.slice(0, needBlue)];
     bestRed = [...lockedRed, ...activeUnlocked.slice(needBlue)];
   } else {
-    // Monte Carlo search over 800 random valid splits, keeping top candidates and picking randomly among top 5
     const candidates = [];
     const roleQuota = state.format === "6v6" ? { tank: 2, dps: 2, support: 2 } : { tank: 1, dps: 2, support: 2 };
 
@@ -453,7 +475,6 @@ function generateTeams() {
     bestRed = chosen.red;
   }
 
-  // Sort each roster by Tank -> DPS -> Support for clean display
   const roleOrder = { tank: 0, dps: 1, support: 2 };
   bestBlue.sort((a, b) => roleOrder[a.mainRole] - roleOrder[b.mainRole]);
   bestRed.sort((a, b) => roleOrder[a.mainRole] - roleOrder[b.mainRole]);
@@ -466,43 +487,36 @@ function renderTeamsResult() {
   const res = state.lastResult;
   if (!res) return;
 
-  const blueAvg = res.blue.reduce((s, p) => s + p.opScore, 0) / res.blue.length;
-  const redAvg = res.red.reduce((s, p) => s + p.opScore, 0) / res.red.length;
+  const blueSum = res.blue.reduce((s, p) => s + p.opScore, 0);
+  const redSum = res.red.reduce((s, p) => s + p.opScore, 0);
+  const blueAvg = blueSum / res.blue.length;
+  const redAvg = redSum / res.red.length;
   const diff = Math.abs(blueAvg - redAvg);
 
-  // Logistic win probability
-  const blueProb = Math.round((1 / (1 + Math.pow(10, (redAvg - blueAvg) / 14))) * 100);
+  const blueProb = ((1 / (1 + Math.pow(10, (redAvg - blueAvg) / 14))) * 100);
   const redProb = 100 - blueProb;
 
-  $("#balance-meter").hidden = false;
-  $("#blue-win-prob").textContent = `${blueProb}%`;
-  $("#red-win-prob").textContent = `${redProb}%`;
-  $("#balance-diff-pill").textContent = `OP 차이 ${diff.toFixed(1)}`;
-  $("#prob-bar-blue").style.width = `${blueProb}%`;
-  $("#prob-bar-red").style.width = `${redProb}%`;
+  $("#blue-win-prob").textContent = `${blueProb.toFixed(1)}%`;
+  $("#red-win-prob").textContent = `${redProb.toFixed(1)}%`;
+  $("#balance-diff-pill").textContent = `격차 ${diff.toFixed(1)}점 · ${diff <= 2 ? "매우 균형" : "밸런스 양호"}`;
+  $("#prob-bar-blue").style.width = `${blueProb.toFixed(1)}%`;
+  $("#prob-bar-red").style.width = `${redProb.toFixed(1)}%`;
 
-  $("#blue-team-meta").textContent = `평균 OP ${blueAvg.toFixed(1)}`;
-  $("#red-team-meta").textContent = `평균 OP ${redAvg.toFixed(1)}`;
+  $("#blue-team-meta").textContent = `평균 ${blueAvg.toFixed(1)}`;
+  $("#red-team-meta").textContent = `평균 ${redAvg.toFixed(1)}`;
+  $("#blue-team-sum").textContent = blueSum.toFixed(1);
+  $("#red-team-sum").textContent = redSum.toFixed(1);
 
   const renderRoster = (team) =>
     team
       .map(
-        (p, idx) => `
-      <div class="roster-row" style="animation-delay: ${idx * 45}ms">
-        ${roleBadgeHTML(p.mainRole)}
-        <div class="roster-info">
-          <div class="roster-name-line">
-            <span class="roster-name">${p.name}</span>
-            <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
-          </div>
-          <div class="roster-sub">
-            ${p.isGuest ? `추가 팀원 · 임의 티어 ${tierLabel(p.tier)}` : `승률 ${p.winRate.toFixed(0)}% · KDA ${p.kda.toFixed(2)} · ${p.topHeroes.slice(0, 2).join(", ")}`}
-          </div>
+        (p) => `
+      <div class="roster-row">
+        <div class="roster-left">
+          <span class="roster-name">${p.name}</span>
+          <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
         </div>
-        <div class="roster-score">
-          <strong>${p.opScore.toFixed(1)}</strong>
-          <span>OP</span>
-        </div>
+        <span class="roster-op">${p.opScore.toFixed(1)}</span>
       </div>
     `
       )
@@ -530,7 +544,7 @@ function initTeamRandomizer() {
   $("#btn-copy-teams").addEventListener("click", async () => {
     if (!state.lastResult) return;
     const { blue, red, bench } = state.lastResult;
-    const fmt = (p) => `[${ROLE_META[p.mainRole].label}] ${p.name} (${p.opScore.toFixed(1)})`;
+    const fmt = (p) => `[${ROLE_META[p.mainRole].label}] ${p.name} (${tierLabel(p.tier)} · ${p.opScore.toFixed(1)})`;
     const blueAvg = (blue.reduce((s, p) => s + p.opScore, 0) / blue.length).toFixed(1);
     const redAvg = (red.reduce((s, p) => s + p.opScore, 0) / red.length).toFixed(1);
 
@@ -555,8 +569,10 @@ function initTeamRandomizer() {
 }
 
 // ==========================================
-// 7. Map Randomizer
+// 7. Map Randomizer (Bento Tile + Full Map Tab with Images)
 // ==========================================
+const MODE_LIST = ["쟁탈", "호위", "혼합", "밀기", "플래시포인트", "격돌"];
+
 function getAvailableMaps() {
   return MAPS.filter(
     (m) =>
@@ -564,6 +580,52 @@ function getAvailableMaps() {
       !state.bannedMaps.has(m.name) &&
       !(state.excludePlayed && m.played)
   );
+}
+
+function renderBentoModes() {
+  const grid = $("#bento-mode-grid");
+  const pool = getAvailableMaps();
+  $("#bento-map-count").textContent = `${state.activeMapModes.size}개 모드 · ${pool.length}개 맵 후보`;
+
+  grid.innerHTML = MODE_LIST.map((mode) => {
+    const active = state.activeMapModes.has(mode);
+    const mapsInMode = MAPS.filter((m) => m.mode === mode);
+    const previewNames = mapsInMode.slice(0, 3).map((m) => m.name).join(", ") + (mapsInMode.length > 3 ? ` 외 ${mapsInMode.length - 3}` : "");
+    return `
+      <button type="button" class="bento-mode-card ${active ? "active" : ""}" data-bento-mode="${mode}">
+        <div class="bento-mode-top">
+          <span>${mode}</span>
+          <span class="bento-mode-check">${active ? "✓" : ""}</span>
+        </div>
+        <span class="bento-mode-desc">${previewNames}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+function syncMapModeUI() {
+  renderBentoModes();
+  $$("#map-mode-pills .mode-pill").forEach((pill) => {
+    pill.classList.toggle("active", state.activeMapModes.has(pill.dataset.mode));
+  });
+  renderMapPool(state.currentMap ? state.currentMap.name : null);
+}
+
+function applyDisplayedMap(mapObj) {
+  state.currentMap = mapObj;
+  // Bento preview
+  $("#quick-map-img").src = mapObj.image || "";
+  $("#quick-map-img").alt = mapObj.name;
+  $("#quick-map-mode").textContent = mapObj.mode;
+  $("#quick-map-kicker").textContent = `${mapObj.mode} · 이번 판 맵`;
+  $("#quick-map-result").textContent = mapObj.name;
+  $("#quick-map-en").textContent = mapObj.en;
+
+  // Full Map tab spotlight
+  $("#spotlight-img").src = mapObj.image || "";
+  $("#spotlight-mode").textContent = mapObj.mode;
+  $("#spotlight-name").textContent = mapObj.name;
+  $("#spotlight-en").textContent = mapObj.en;
 }
 
 function renderMapPool(pickedName = null) {
@@ -576,8 +638,11 @@ function renderMapPool(pickedName = null) {
       const isPicked = pickedName === m.name;
       return `
         <button type="button" class="map-chip ${isBanned ? "banned" : ""} ${isPicked ? "picked" : ""}" data-map="${m.name}" title="클릭하여 제외/복원">
-          <span class="map-chip-mode">${m.mode}${m.played ? " · 오늘 플레이" : ""}</span>
-          <span class="map-chip-name">${m.name}</span>
+          <img class="map-chip-img" src="${m.image || ""}" alt="${m.name}" loading="lazy" referrerpolicy="no-referrer" />
+          <div class="map-chip-info">
+            <span class="map-chip-mode">${m.mode}${m.played ? " · 오늘 플레이" : ""}</span>
+            <span class="map-chip-name">${m.name}</span>
+          </div>
         </button>
       `;
     })
@@ -596,29 +661,22 @@ function spinMap(quick = false) {
   const spotlight = $("#map-spotlight");
   spotlight.classList.add("spinning");
 
-  let ticks = quick ? 8 : 14;
+  let ticks = quick ? 8 : 12;
   mapSpinInterval = setInterval(() => {
     const temp = pool[Math.floor(Math.random() * pool.length)];
-    $("#spotlight-mode").textContent = temp.mode;
-    $("#spotlight-name").textContent = temp.name;
-    $("#spotlight-en").textContent = temp.en;
-    $("#quick-map-result").textContent = `[${temp.mode}] ${temp.name}`;
+    applyDisplayedMap(temp);
     ticks -= 1;
 
     if (ticks <= 0) {
       clearInterval(mapSpinInterval);
       spotlight.classList.remove("spinning");
       const finalMap = pool[Math.floor(Math.random() * pool.length)];
-      $("#spotlight-mode").textContent = finalMap.mode;
-      $("#spotlight-name").textContent = finalMap.name;
-      $("#spotlight-en").textContent = finalMap.en;
-      $("#quick-map-result").textContent = `[${finalMap.mode}] ${finalMap.name}`;
-
+      applyDisplayedMap(finalMap);
       state.mapHistory.unshift(finalMap);
       renderMapPool(finalMap.name);
       renderMapHistory();
     }
-  }, 55);
+  }, 60);
 }
 
 function renderMapHistory() {
@@ -633,40 +691,45 @@ function renderMapHistory() {
     .join("");
 }
 
+function toggleMapMode(mode) {
+  if (state.activeMapModes.has(mode)) {
+    if (state.activeMapModes.size === 1) {
+      showToast("최소 1개 이상의 모드를 선택해야 합니다.");
+      return;
+    }
+    state.activeMapModes.delete(mode);
+  } else {
+    state.activeMapModes.add(mode);
+  }
+  syncMapModeUI();
+}
+
 function initMapRandomizer() {
-  renderMapPool();
+  applyDisplayedMap(state.currentMap);
+  syncMapModeUI();
 
   $("#btn-spin-map").addEventListener("click", () => spinMap(false));
   $("#btn-quick-map").addEventListener("click", () => spinMap(true));
 
+  $("#bento-mode-grid").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-bento-mode]");
+    if (card) toggleMapMode(card.dataset.bentoMode);
+  });
+
   $$("#map-mode-pills .mode-pill").forEach((pill) => {
-    pill.addEventListener("click", () => {
-      const mode = pill.dataset.mode;
-      if (state.activeMapModes.has(mode)) {
-        if (state.activeMapModes.size === 1) {
-          showToast("최소 1개 이상의 모드를 선택해야 합니다.");
-          return;
-        }
-        state.activeMapModes.delete(mode);
-        pill.classList.remove("active");
-      } else {
-        state.activeMapModes.add(mode);
-        pill.classList.add("active");
-      }
-      renderMapPool();
-    });
+    pill.addEventListener("click", () => toggleMapMode(pill.dataset.mode));
   });
 
   $("#chk-exclude-played").addEventListener("change", (e) => {
     state.excludePlayed = e.target.checked;
-    renderMapPool();
+    syncMapModeUI();
   });
 
   $("#btn-clear-map-bans").addEventListener("click", () => {
     state.bannedMaps.clear();
     state.excludePlayed = false;
     $("#chk-exclude-played").checked = false;
-    renderMapPool();
+    syncMapModeUI();
   });
 
   $("#btn-clear-map-history").addEventListener("click", () => {
@@ -680,12 +743,12 @@ function initMapRandomizer() {
     const name = chip.dataset.map;
     if (state.bannedMaps.has(name)) state.bannedMaps.delete(name);
     else state.bannedMaps.add(name);
-    renderMapPool();
+    syncMapModeUI();
   });
 }
 
 // ==========================================
-// 8. Sortable Leaderboard Table (Modern Web Guidance)
+// 8. Sortable Leaderboard Table
 // ==========================================
 const collator = new Intl.Collator("ko", { numeric: true, sensitivity: "base" });
 
@@ -907,7 +970,7 @@ function openPlayerModal(name) {
               (h) => `
             <tr>
               <td><strong>${h.map}</strong> (${h.duration})</td>
-              <td><strong style="color: ${h.won ? "var(--op-blue)" : "var(--op-red)"}">${h.won ? "승" : "패"}</strong></td>
+              <td><strong style="color: ${h.won ? "var(--op-blue-team)" : "var(--op-red)"}">${h.won ? "승" : "패"}</strong></td>
               <td>${roleBadgeHTML(h.role)} ${h.hero}</td>
               <td>${h.elim}/${h.assist}/${h.death}</td>
               <td>${h.dmg.toLocaleString()}</td>
@@ -937,7 +1000,7 @@ function initModal() {
 // Boot
 // ==========================================
 initTabs();
-renderSummary();
+renderMvpTile();
 renderPlayerPool();
 initPoolEvents();
 initTeamRandomizer();
@@ -945,3 +1008,5 @@ initMapRandomizer();
 initLeaderboard();
 renderMatches();
 initModal();
+// Run initial balanced preview on boot so Bento looks populated immediately
+generateTeams();

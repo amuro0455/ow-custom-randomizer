@@ -155,47 +155,47 @@ window.OW_DATA.MATCHES = [
 
 window.OW_DATA.MAPS = [
   // 쟁탈 (Control)
-  { name: "네팔", mode: "쟁탈", en: "Nepal", played: true },
-  { name: "오아시스", mode: "쟁탈", en: "Oasis", played: true },
-  { name: "리장 타워", mode: "쟁탈", en: "Lijiang Tower", played: false },
-  { name: "일리오스", mode: "쟁탈", en: "Ilios", played: false },
-  { name: "부산", mode: "쟁탈", en: "Busan", played: false },
-  { name: "남극 반도", mode: "쟁탈", en: "Antarctic Peninsula", played: false },
-  { name: "사모아", mode: "쟁탈", en: "Samoa", played: false },
+  { name: "네팔", mode: "쟁탈", en: "Nepal", played: true, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/f/f3/Nepal_loading_screen.jpg/revision/latest/scale-to-width-down/600?cb=20190412043102" },
+  { name: "오아시스", mode: "쟁탈", en: "Oasis", played: true, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/f/fc/Oasis.jpg/revision/latest/scale-to-width-down/600?cb=20180520062749" },
+  { name: "리장 타워", mode: "쟁탈", en: "Lijiang Tower", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/9/9b/Lijiang_Tower_loading_screen.jpg/revision/latest/scale-to-width-down/600?cb=20180520062020" },
+  { name: "일리오스", mode: "쟁탈", en: "Ilios", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/4/45/Ilios.jpg/revision/latest/scale-to-width-down/600?cb=20180520062425" },
+  { name: "부산", mode: "쟁탈", en: "Busan", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/0/09/Overwatch_Busan.jpg/revision/latest/scale-to-width-down/600?cb=20190412043201" },
+  { name: "남극 반도", mode: "쟁탈", en: "Antarctic Peninsula", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/b/b1/New_Antarctic_Peninsula.webp/revision/latest/scale-to-width-down/600?cb=20260718185125" },
+  { name: "사모아", mode: "쟁탈", en: "Samoa", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/b/b4/Samoa.jpg/revision/latest/scale-to-width-down/600?cb=20231002031650" },
 
   // 호위 (Escort)
-  { name: "도라도", mode: "호위", en: "Dorado", played: true },
-  { name: "감시 기지: 지브롤터", mode: "호위", en: "Watchpoint: Gibraltar", played: true },
-  { name: "쓰레기촌", mode: "호위", en: "Junkertown", played: true },
-  { name: "리알토", mode: "호위", en: "Rialto", played: false },
-  { name: "하바나", mode: "호위", en: "Havana", played: false },
-  { name: "66번 국도", mode: "호위", en: "Route 66", played: false },
-  { name: "서킷 로얄", mode: "호위", en: "Circuit Royal", played: false },
-  { name: "샴발리 수도원", mode: "호위", en: "Shambali Monastery", played: false },
+  { name: "도라도", mode: "호위", en: "Dorado", played: true, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/e/ec/Dorado-streets2.jpg/revision/latest/scale-to-width-down/600?cb=20180520045217" },
+  { name: "감시 기지: 지브롤터", mode: "호위", en: "Watchpoint: Gibraltar", played: true, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/8b/Gibraltar.jpg/revision/latest/scale-to-width-down/600?cb=20180520050120" },
+  { name: "쓰레기촌", mode: "호위", en: "Junkertown", played: true, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/e/e3/Junkertown.jpg/revision/latest/scale-to-width-down/600?cb=20170822090741" },
+  { name: "리알토", mode: "호위", en: "Rialto", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/f/ff/Rialto.jpg/revision/latest/scale-to-width-down/600?cb=20190412043512" },
+  { name: "하바나", mode: "호위", en: "Havana", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/9/93/Havana.png/revision/latest/scale-to-width-down/600?cb=20190512033804" },
+  { name: "66번 국도", mode: "호위", en: "Route 66", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/a/a6/Route_66.jpg/revision/latest/scale-to-width-down/600?cb=20180520050707" },
+  { name: "서킷 로얄", mode: "호위", en: "Circuit Royal", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/10/Monte_Carlo.jpg/revision/latest/scale-to-width-down/600?cb=20220926230154" },
+  { name: "샴발리 수도원", mode: "호위", en: "Shambali Monastery", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/81/ShambaliEscort.png/revision/latest/scale-to-width-down/600?cb=20230421235244" },
 
   // 혼합 (Hybrid)
-  { name: "왕의 길", mode: "혼합", en: "King's Row", played: true },
-  { name: "아이헨발데", mode: "혼합", en: "Eichenwalde", played: false },
-  { name: "헐리우드", mode: "혼합", en: "Hollywood", played: false },
-  { name: "눔바니", mode: "혼합", en: "Numbani", played: false },
-  { name: "블리자드 월드", mode: "혼합", en: "Blizzard World", played: false },
-  { name: "미드타운", mode: "혼합", en: "Midtown", played: false },
-  { name: "파라이수", mode: "혼합", en: "Paraíso", played: false },
+  { name: "왕의 길", mode: "혼합", en: "King's Row", played: true, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/1b/King%27s_Row_concept.jpg/revision/latest/scale-to-width-down/600?cb=20180520052818" },
+  { name: "아이헨발데", mode: "혼합", en: "Eichenwalde", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/a/aa/Eichenwalde.png/revision/latest/scale-to-width-down/600?cb=20190412043329" },
+  { name: "헐리우드", mode: "혼합", en: "Hollywood", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/80/HollywoodNight.png/revision/latest/scale-to-width-down/600?cb=20230423062420" },
+  { name: "눔바니", mode: "혼합", en: "Numbani", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/1b/Numbani_Loading_Screen.jpg/revision/latest/scale-to-width-down/600?cb=20180520055541" },
+  { name: "블리자드 월드", mode: "혼합", en: "Blizzard World", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/f/f8/Blizzard_World.jpg/revision/latest/scale-to-width-down/600?cb=20190401012157" },
+  { name: "미드타운", mode: "혼합", en: "Midtown", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/0/0b/MidtownLoading.png/revision/latest/scale-to-width-down/600?cb=20230423062028" },
+  { name: "파라이수", mode: "혼합", en: "Paraíso", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/9/90/Para%C3%ADso_pvp.jpg/revision/latest/scale-to-width-down/600?cb=20220630025520" },
 
   // 밀기 (Push)
-  { name: "뉴 퀸 스트리트", mode: "밀기", en: "New Queen Street", played: false },
-  { name: "콜로세오", mode: "밀기", en: "Colosseo", played: false },
-  { name: "에스페란사", mode: "밀기", en: "Esperança", played: false },
-  { name: "루나사피", mode: "밀기", en: "Runasapi", played: false },
+  { name: "뉴 퀸 스트리트", mode: "밀기", en: "New Queen Street", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/9/91/Toronto.jpg/revision/latest/scale-to-width-down/600?cb=20220926222923" },
+  { name: "콜로세오", mode: "밀기", en: "Colosseo", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/3/32/Colosseo_%28day%29.png/revision/latest/scale-to-width-down/600?cb=20240228131205" },
+  { name: "에스페란사", mode: "밀기", en: "Esperança", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/f/f5/PortugalPush.jpg/revision/latest/scale-to-width-down/600?cb=20220926215956" },
+  { name: "루나사피", mode: "밀기", en: "Runasapi", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/0/07/Runasapi_2.jpg/revision/latest/scale-to-width-down/600?cb=20240623180847" },
 
   // 플래시포인트 (Flashpoint)
-  { name: "뉴 정크 시티", mode: "플래시포인트", en: "New Junk City", played: false },
-  { name: "수라바사", mode: "플래시포인트", en: "Suravasa", played: false },
-  { name: "아틀리스", mode: "플래시포인트", en: "Aatlis", played: false },
+  { name: "뉴 정크 시티", mode: "플래시포인트", en: "New Junk City", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/80/New_Junk_City.png/revision/latest/scale-to-width-down/600?cb=20230911160933" },
+  { name: "수라바사", mode: "플래시포인트", en: "Suravasa", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/6f/Suravasa.jpg/revision/latest/scale-to-width-down/600?cb=20230622084852" },
+  { name: "아틀리스", mode: "플래시포인트", en: "Aatlis", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/6f/Suravasa.jpg/revision/latest/scale-to-width-down/600?cb=20230622084852" },
 
   // 격돌 (Clash)
-  { name: "하나오카", mode: "격돌", en: "Hanaoka", played: false },
-  { name: "아누비스의 왕좌", mode: "격돌", en: "Throne of Anubis", played: false }
+  { name: "하나오카", mode: "격돌", en: "Hanaoka", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/3/39/Hanaoka_2.jpg/revision/latest/scale-to-width-down/600?cb=20231105081811" },
+  { name: "아누비스의 왕좌", mode: "격돌", en: "Throne of Anubis", played: false, image: "https://static.wikia.nocookie.net/overwatch_gamepedia/images/a/ab/Throne_of_Anubis.png/revision/latest/scale-to-width-down/600?cb=20241111080124" }
 ];
 
 window.OW_DATA.ROLE_META = {
