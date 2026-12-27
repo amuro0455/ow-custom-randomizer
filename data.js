@@ -203,3 +203,37 @@ window.OW_DATA.ROLE_META = {
   dps: { label: "공격", short: "DPS", color: "#ef4444" },
   support: { label: "지원", short: "SUP", color: "#10b981" }
 };
+
+window.OW_DATA.HERO_PORTRAITS = {
+  "D.Va": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/1a/OW2_Dva.png/revision/latest/scale-to-width-down/197?cb=20241108201346",
+  "윈스턴": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/3/39/OW2_Winston.png/revision/latest/scale-to-width-down/132?cb=20241102142153",
+  "자리야": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/0/02/OW2_Zarya.png/revision/latest/scale-to-width-down/104?cb=20241108201623",
+  "시그마": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/c/c9/OW2_Sigma.png/revision/latest/scale-to-width-down/200?cb=20240404193956",
+  "라인하르트": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/2/27/OW2_Reinhardt.png/revision/latest/scale-to-width-down/155?cb=20220409014723",
+  "마우가": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/7/78/OW2_Mauga.png/revision/latest/scale-to-width-down/200?cb=20260304093509",
+  "정커퀸": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/5/50/OW2_JunkerQueen.png/revision/latest/scale-to-width-down/80?cb=20241101134259",
+  "오리사": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/7/75/OW2-Orisa.png/revision/latest/scale-to-width-down/160?cb=20241126124432",
+  "트레이서": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/63/OW2_Tracer.png/revision/latest/scale-to-width-down/70?cb=20241102134907",
+  "리퍼": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/8c/OW2_Reaper.png/revision/latest/scale-to-width-down/114?cb=20241108201455",
+  "애쉬": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/89/OW2_Ashe.png/revision/latest/scale-to-width-down/124?cb=20250329135344",
+  "겐지": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/17/OW2_Genji.png/revision/latest/scale-to-width-down/85?cb=20241102133634",
+  "솔저: 76": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/b/bf/OW2_S76.png/revision/latest/scale-to-width-down/93?cb=20260208153542",
+  "에코": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/b/bd/OW_Echo.png/revision/latest/scale-to-width-down/81?cb=20241102150435",
+  "한조": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/66/OW2_Hanzo.png/revision/latest/scale-to-width-down/75?cb=20260616073741",
+  "캐서디": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/a/a0/OW2_Cassidy.png/revision/latest/scale-to-width-down/108?cb=20241108201305",
+  "바스티온": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/4/47/OW2-Bastion.png/revision/latest/scale-to-width-down/129?cb=20241108201208",
+  "파라": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/b/b3/OW2_Pharah.png/revision/latest/scale-to-width-down/100?cb=20241108201144",
+  "소전": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/a/ae/OW2_Sojourn.png/revision/latest/scale-to-width-down/84?cb=20240928162620",
+  "솜브라": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/d/d7/OW2_Sombra.png/revision/latest/scale-to-width-down/68?cb=20241108201559",
+  "시메트라": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/7/72/OW2-Symmetra.png/revision/latest/scale-to-width-down/80?cb=20241101134020",
+  "프레야": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/3/31/OW2_Freja.png/revision/latest/scale-to-width-down/121?cb=20250322151231",
+  "안란": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/89/OW2_Ashe.png/revision/latest/scale-to-width-down/124?cb=20250329135344",
+  "아나": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/5/5e/OW2_Ana.png/revision/latest/scale-to-width-down/87?cb=20241102141052",
+  "키리코": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/16/OW2_Kiriko.png/revision/latest/scale-to-width-down/71?cb=20241102132938",
+  "모이라": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/5/5a/OW2_Moira.png/revision/latest/scale-to-width-down/136?cb=20240404082150",
+  "주노": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/2/21/OW2_Juno.png/revision/latest/scale-to-width-down/93?cb=20260213110336",
+  "메르시": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/11/OW2_Mercy.png/revision/latest/scale-to-width-down/85?cb=20241102143122",
+  "바티스트": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/0/00/OW2_Baptiste.png/revision/latest/scale-to-width-down/104?cb=20241108201237",
+  "루시우": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/4/44/OW2_L%C3%BAcio.png/revision/latest/scale-to-width-down/79?cb=20241102140611",
+  "젠야타": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/4/44/OW2_Zenyatta.png/revision/latest/scale-to-width-down/174?cb=20260324055645"
+};

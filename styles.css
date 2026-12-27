@@ -1,35 +1,35 @@
 :root {
   color-scheme: dark;
 
-  --bg-page: #0B0D12;
-  --bg-surface: #12151E;
-  --bg-elevated: #181C27;
-  --bg-hover: #202534;
-  --border-subtle: #1F2433;
-  --border-strong: #2E3548;
+  --bg-page: #101320;
+  --bg-surface: #171B2C;
+  --bg-elevated: #20253B;
+  --bg-hover: #282E4A;
+  --border-subtle: #282F4A;
+  --border-strong: #374063;
 
-  --text-primary: #F3F5F9;
-  --text-secondary: #8E98AE;
-  --text-muted: #616A80;
+  --text-primary: #F4F6FB;
+  --text-secondary: #9BA5C0;
+  --text-muted: #6C7693;
 
   --amber: #F59E0B;
   --amber-hover: #D97706;
-  --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-soft: rgba(245, 158, 11, 0.16);
 
   --op-blue: #3B82F6;
-  --op-blue-team: #60A5FA;
-  --op-blue-bg: rgba(37, 99, 235, 0.14);
-  --op-blue-border: rgba(59, 130, 246, 0.35);
+  --op-blue-team: #7DD3FC;
+  --op-blue-bg: rgba(56, 189, 248, 0.14);
+  --op-blue-border: rgba(56, 189, 248, 0.35);
 
-  --op-red: #F87171;
-  --op-red-bg: rgba(239, 68, 68, 0.14);
-  --op-red-border: rgba(239, 68, 68, 0.35);
+  --op-red: #FB7185;
+  --op-red-bg: rgba(251, 113, 133, 0.14);
+  --op-red-border: rgba(251, 113, 133, 0.35);
 
   --ow-green: #34D399;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 
   --color-scrollbar-track: #0B0D12;
   --color-scrollbar-thumb: #2A3042;
@@ -87,16 +87,40 @@ body {
   gap: 10px;
 }
 
-.brand-badge {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--amber);
-  color: #111827;
-  font-weight: 900;
-  font-size: 0.82rem;
+.brand-mascot {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: block;
+  object-fit: cover;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.hero-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.hero-avatar.sm {
+  width: 22px;
+  height: 22px;
+}
+
+.mvp-hero-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: top center;
+  background: var(--bg-surface);
+  border: 2px solid var(--amber);
+  flex-shrink: 0;
 }
 
 .brand-text {

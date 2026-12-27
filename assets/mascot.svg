@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E294B"/>
+      <stop offset="100%" stop-color="#131728"/>
+    </linearGradient>
+    <linearGradient id="bodyGrad" x1="64" y1="28" x2="64" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)"/>
+  <!-- Headset band -->
+  <path d="M26 64C26 40 43 22 64 22C85 22 102 40 102 64" stroke="#F8FAFC" stroke-width="8" stroke-linecap="round"/>
+  <!-- Cute round body / head -->
+  <ellipse cx="64" cy="70" rx="34" ry="32" fill="url(#bodyGrad)"/>
+  <!-- Belly highlight -->
+  <ellipse cx="64" cy="83" rx="20" ry="14" fill="#93C5FD" opacity="0.35"/>
+  <!-- Overwatch-style visor / glasses -->
+  <rect x="37" y="54" width="54" height="20" rx="10" fill="#0F172A" stroke="#F59E0B" stroke-width="3"/>
+  <!-- Happy eyes inside visor -->
+  <path d="M47 64C49 60 53 60 55 64" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M73 64C75 60 79 60 81 64" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Cute blush -->
+  <circle cx="43" cy="71" r="3.5" fill="#FB7185" opacity="0.65"/>
+  <circle cx="85" cy="71" r="3.5" fill="#FB7185" opacity="0.65"/>
+  <!-- Little smile -->
+  <path d="M59 79C61.5 82 66.5 82 69 79" stroke="#EFF6FF" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Headset earcups -->
+  <rect x="19" y="54" width="12" height="26" rx="6" fill="#F8FAFC"/>
+  <rect x="21" y="59" width="5" height="16" rx="2.5" fill="#F59E0B"/>
+  <rect x="97" y="54" width="12" height="26" rx="6" fill="#F8FAFC"/>
+  <rect x="102" y="59" width="5" height="16" rx="2.5" fill="#F59E0B"/>
+  <!-- Mic boom -->
+  <path d="M25 77C25 88 34 91 44 90" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="46" cy="90" r="3.5" fill="#F59E0B"/>
+  <!-- Top antenna sprout -->
+  <path d="M64 22V13" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="64" cy="11" r="4.5" fill="#FBBF24"/>
+</svg>

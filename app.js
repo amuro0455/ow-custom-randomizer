@@ -1,4 +1,4 @@
-const { MATCHES, MAPS, ROLE_META } = window.OW_DATA;
+const { MATCHES, MAPS, ROLE_META, HERO_PORTRAITS } = window.OW_DATA;
 
 // ==========================================
 // 1. Stats Aggregation & OP Score Engine
@@ -188,6 +188,11 @@ function roleBadgeHTML(role) {
   return `<span class="role-badge role-${role}">${m.label}</span>`;
 }
 
+function heroAvatarHTML(heroName, size = "") {
+  const src = (HERO_PORTRAITS && HERO_PORTRAITS[heroName]) || "assets/mascot.svg";
+  return `<img class="hero-avatar ${size}" src="${src}" alt="${heroName || "플레이어"}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/mascot.svg'" />`;
+}
+
 // ==========================================
 // 4. Tabs
 // ==========================================
@@ -219,10 +224,13 @@ function renderMvpTile() {
   const top = real[0];
   if (!top) return;
 
+  const topHero = top.topHeroes[0];
+  $("#mvp-avatar").src = (HERO_PORTRAITS && HERO_PORTRAITS[topHero]) || "assets/mascot.svg";
+  $("#mvp-avatar").alt = topHero || top.name;
   $("#mvp-name").textContent = top.name;
   $("#mvp-tier").className = `tier-badge tier-${top.tier}`;
   $("#mvp-tier").textContent = tierLabel(top.tier);
-  $("#mvp-sub").textContent = `${ROLE_META[top.mainRole].label} · ${top.games}전 ${top.wins}승 ${top.losses}패`;
+  $("#mvp-sub").textContent = `${ROLE_META[top.mainRole].label} (${topHero}) · ${top.games}전 ${top.wins}승 ${top.losses}패`;
   $("#mvp-op").textContent = top.opScore.toFixed(1);
   $("#mvp-wr").textContent = `${top.winRate.toFixed(1)}%`;
 
@@ -233,6 +241,7 @@ function renderMvpTile() {
       <div class="mvp-runner-row">
         <div class="mvp-runner-left">
           <span class="mvp-rank-num">${i + 2}</span>
+          ${heroAvatarHTML(p.topHeroes[0], "sm")}
           <strong>${p.name}</strong>
           <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
         </div>
@@ -267,6 +276,7 @@ function renderPlayerPool() {
           </div>
           <div class="matrix-mid">
             <div class="matrix-name-wrap">
+              ${heroAvatarHTML(p.topHeroes[0], "sm")}
               <span class="matrix-name">${p.name}</span>
               <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
             </div>
@@ -513,6 +523,7 @@ function renderTeamsResult() {
         (p) => `
       <div class="roster-row">
         <div class="roster-left">
+          ${heroAvatarHTML(p.topHeroes[0], "sm")}
           <span class="roster-name">${p.name}</span>
           <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
         </div>
@@ -765,6 +776,7 @@ function renderLeaderboard() {
       <td data-value="${idx + 1}">${idx + 1}</td>
       <td data-value="${p.name}">
         <span class="player-cell">
+          ${heroAvatarHTML(p.topHeroes[0], "sm")}
           <span>${p.name}</span>
           <span class="tier-badge tier-${p.tier}">${tierLabel(p.tier)}</span>
         </span>
@@ -897,7 +909,7 @@ function renderMatches() {
                 return `
                 <tr>
                   <td>${roleBadgeHTML(p.role)} <strong>${p.name}</strong> ${tBadge} ${badge}</td>
-                  <td>${p.hero}</td>
+                  <td><span class="player-cell">${heroAvatarHTML(p.hero, "sm")} ${p.hero}</span></td>
                   <td>${p.elim}/${p.assist}/${p.death}</td>
                   <td>${p.dmg.toLocaleString()}</td>
                   <td>${p.heal.toLocaleString()}</td>
