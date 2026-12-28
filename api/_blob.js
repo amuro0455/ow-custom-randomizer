@@ -3,6 +3,7 @@ const { put, list } = require("@vercel/blob");
 const SUBMISSIONS_KEY = "data/submissions.json";
 const EXTRA_MATCHES_KEY = "data/extra-matches.json";
 const MATCH_OVERRIDES_KEY = "data/match-overrides.json";
+const MATCH_HISTORY_LOG_KEY = "data/match-history-log.json";
 
 async function readBlobJson(pathname) {
   const { blobs } = await list({ prefix: pathname, limit: 1 });
@@ -27,6 +28,7 @@ module.exports = {
   SUBMISSIONS_KEY,
   EXTRA_MATCHES_KEY,
   MATCH_OVERRIDES_KEY,
+  MATCH_HISTORY_LOG_KEY,
   readBlobJson,
   writeBlobJson
 };

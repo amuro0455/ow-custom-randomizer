@@ -27,13 +27,14 @@ module.exports = async function handler(req, res) {
       const savedName = `${id}.${ext}`;
       const buffer = Buffer.from(match[2], "base64");
 
-      const blob = await put(`uploads/${savedName}`, buffer, {
-        access: "public",
-        addRandomSuffix: false,
-        contentType: `image/${ext === "jpg" ? "jpeg" : ext}`
-      });
-
-      const submissions = await readBlobJson(SUBMISSIONS_KEY);
+      const [blob, submissions] = await Promise.all([
+        put(`uploads/${savedName}`, buffer, {
+          access: "public",
+          addRandomSuffix: false,
+          contentType: `image/${ext === "jpg" ? "jpeg" : ext}`
+        }),
+        readBlobJson(SUBMISSIONS_KEY)
+      ]);
       const entry = {
         id,
         filename: String(filename || savedName).slice(0, 80),

@@ -1069,6 +1069,12 @@ function renderMatches() {
       </div>
     `;
 
+    const dirtyMap = pendingMatchEdits.get(String(m.id));
+    const dirtyCount = dirtyMap ? dirtyMap.size : 0;
+    const saveBtn = state.isAdmin
+      ? `<button type="button" class="${dirtyCount > 0 ? "btn-amber" : "btn-secondary"} btn-xs" data-save-match="${m.id}">${dirtyCount > 0 ? `저장 (${dirtyCount})` : "저장"}</button>`
+      : "";
+
     return `
       <article class="card match-card">
         <div class="match-header">
@@ -1076,9 +1082,12 @@ function renderMatches() {
             <span class="match-map">#${m.id} ${m.map}</span>
             <span class="match-pill">${m.mode}</span>
             <span class="match-pill">${m.format}</span>
-            <span class="match-pill">⏱ ${m.duration}</span>
+            <span class="match-pill">${m.duration}</span>
           </div>
-          <span class="match-pill">${blueWon ? "🔵 블루팀 승리" : "🔴 레드팀 승리"}</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${saveBtn}
+            <span class="match-pill">${blueWon ? "🔵 블루팀 승리" : "🔴 레드팀 승리"}</span>
+          </div>
         </div>
         <div class="match-teams">
           ${renderSide(m.blue, "blue", "블루팀", blueWon, blueMvp)}
@@ -1384,12 +1393,15 @@ const STATUS_LABELS = {
 };
 
 let cachedSubmissions = [];
+let cachedMatchHistoryLog = [];
+const pendingMatchEdits = new Map();
 
 async function loadExtraMatchesAndRefresh() {
   try {
     const res = await fetch("/api/matches");
     if (!res.ok) return;
     const data = await res.json();
+    cachedMatchHistoryLog = Array.isArray(data.historyLog) ? data.historyLog : [];
     const baseLen = window.OW_DATA.MATCHES.length;
     let changed = false;
 
@@ -1482,7 +1494,7 @@ function renderSubmissions() {
       const parsedDetails = s.parsedMatch
         ? `
           <details class="parsed-preview-details" ${s.status === "pending_approval" ? "open" : ""}>
-            <summary>📊 분석된 경기 데이터 확인 (${s.parsedMatch.map} · ${s.parsedMatch.mode} · ${s.parsedMatch.format} · ${s.parsedMatch.duration} · ${s.parsedMatch.winner === "blue" ? "블루팀 승" : "레드팀 승"})</summary>
+            <summary>분석된 경기 데이터 확인 (${s.parsedMatch.map} · ${s.parsedMatch.mode} · ${s.parsedMatch.format} · ${s.parsedMatch.duration} · ${s.parsedMatch.winner === "blue" ? "블루팀 승" : "레드팀 승"})</summary>
             <div class="parsed-teams-grid">
               ${renderParsedTable(s.parsedMatch.blue, "blue", "블루팀", s.parsedMatch.winner === "blue")}
               ${renderParsedTable(s.parsedMatch.red, "red", "레드팀", s.parsedMatch.winner === "red")}
@@ -1503,9 +1515,9 @@ function renderSubmissions() {
               <div class="most-hero-sub">제출자: ${s.uploader} · ${dt}${s.note ? ` · ${s.note}` : ""}</div>
             </div>
             <div class="submission-actions">
-              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-amber btn-xs" data-sub-action="ai_parse">🤖 AI 자동 분석</button>` : ""}
-              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-secondary btn-xs" data-sub-action="manual_parse">📝 수동 입력</button>` : ""}
-              ${canApprove ? `<button type="button" class="btn-amber btn-xs" data-sub-action="approve">✅ 승인 (반영)</button>` : ""}
+              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-amber btn-xs" data-sub-action="ai_parse">AI 자동 분석</button>` : ""}
+              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-secondary btn-xs" data-sub-action="manual_parse">수동 입력</button>` : ""}
+              ${canApprove ? `<button type="button" class="btn-amber btn-xs" data-sub-action="approve">승인 (반영)</button>` : ""}
               ${canReject ? `<button type="button" class="btn-ghost btn-xs" data-sub-action="reject">반려</button>` : ""}
               ${state.isAdmin ? `<button type="button" class="btn-ghost btn-xs" data-sub-action="delete">삭제</button>` : ""}
             </div>
@@ -1524,7 +1536,7 @@ async function fetchSubmissions() {
     if (!res.ok) throw new Error("not ok");
     const data = await res.json();
     cachedSubmissions = data.submissions || [];
-    if (pill) pill.textContent = "🟢 서버 연결됨";
+    if (pill) pill.textContent = "서버 연결됨";
     renderSubmissions();
   } catch {
     if (pill) pill.textContent = "정적 모드 (업로드 비활성)";
@@ -1542,42 +1554,105 @@ function initMatchUploads() {
     fileLabel.textContent = f ? `선택됨: ${f.name}` : "클릭해서 오버워치 결과 화면 스크린샷을 선택하세요 (PNG, JPG, WEBP)";
   });
 
-  form.addEventListener("submit", (e) => {
+  function compressImageForUpload(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        if (file.size <= 900 * 1024) {
+          resolve(reader.result);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => resolve(reader.result);
+        img.onload = () => {
+          const maxW = 1920;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.88));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = fileInput.files[0];
     if (!f) return;
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const res = await fetch("/api/submissions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            filename: f.name,
-            imageDataUrl: reader.result,
-            uploader: $("#upload-uploader").value.trim(),
-            note: $("#upload-note").value.trim()
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error || "업로드에 실패했습니다.");
-          return;
-        }
-        fileInput.value = "";
-        fileLabel.textContent = "클릭해서 오버워치 결과 화면 스크린샷을 선택하세요 (PNG, JPG, WEBP)";
-        $("#upload-note").value = "";
-        showToast("스크린샷이 첨부되었습니다! (자정 분석 및 관리자 승인 대기)");
-        fetchSubmissions();
-      } catch {
-        showToast("테스트 서버가 실행 중일 때만 업로드할 수 있습니다.");
+    const submitBtn = $("#btn-upload-submit");
+    const origBtnText = submitBtn ? submitBtn.textContent : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "업로드 중...";
+    }
+
+    try {
+      const imageDataUrl = await compressImageForUpload(f);
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: f.name,
+          imageDataUrl,
+          uploader: $("#upload-uploader").value.trim(),
+          note: $("#upload-note").value.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "업로드에 실패했습니다.");
+        return;
       }
-    };
-    reader.readAsDataURL(f);
+      if (data.submission) {
+        cachedSubmissions.unshift(data.submission);
+        renderSubmissions();
+      }
+      fileInput.value = "";
+      fileLabel.textContent = "클릭해서 오버워치 결과 화면 스크린샷을 선택하세요 (PNG, JPG, WEBP)";
+      $("#upload-note").value = "";
+      showToast("스크린샷이 첨부되었습니다!");
+    } catch {
+      showToast("서버 연결 중 오류가 발생했습니다.");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origBtnText || "스크린샷 첨부";
+      }
+    }
   });
 
   $("#btn-refresh-queue").addEventListener("click", fetchSubmissions);
+
+  const exportBtn = $("#btn-export-matches-json");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => {
+      const kstDate = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        date: kstDate,
+        totalMatches: MATCHES.length,
+        matches: MATCHES,
+        editHistory: cachedMatchHistoryLog
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `purudang-matches-${kstDate}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`purudang-matches-${kstDate}.json 다운로드 완료`);
+    });
+  }
 
   const lightbox = $("#image-lightbox-modal");
   if (lightbox) {
@@ -1746,7 +1821,7 @@ function initMatchUploads() {
     if (action === "ai_parse") {
       btn.disabled = true;
       const origText = btn.textContent;
-      btn.textContent = "⏳ AI 분석 중...";
+      btn.textContent = "AI 분석 중...";
       try {
         const res = await fetch("/api/submissions/ai-parse", {
           method: "POST",
@@ -1760,8 +1835,12 @@ function initMatchUploads() {
           btn.textContent = origText;
           return;
         }
+        if (data.submission) {
+          const i = cachedSubmissions.findIndex((x) => x.id === id);
+          if (i !== -1) cachedSubmissions[i] = data.submission;
+          renderSubmissions();
+        }
         showToast("AI 분석 완료! 아래 결과를 확인한 뒤 승인 버튼을 눌러주세요.");
-        await fetchSubmissions();
       } catch {
         showToast("AI 분석 요청 중 오류가 발생했습니다.");
         btn.disabled = false;
@@ -1776,6 +1855,19 @@ function initMatchUploads() {
       return;
     }
 
+    const prevSubmissions = cachedSubmissions.map((x) => ({ ...x }));
+    if (action === "delete") {
+      cachedSubmissions = cachedSubmissions.filter((x) => x.id !== id);
+      renderSubmissions();
+    } else if (action === "reject") {
+      const target = cachedSubmissions.find((x) => x.id === id);
+      if (target) target.status = "rejected";
+      renderSubmissions();
+    } else if (action === "approve") {
+      btn.disabled = true;
+      btn.textContent = "승인 중...";
+    }
+
     try {
       const res = await fetch("/api/submissions/action", {
         method: "POST",
@@ -1784,13 +1876,33 @@ function initMatchUploads() {
       });
       const data = await res.json();
       if (!res.ok) {
+        cachedSubmissions = prevSubmissions;
+        renderSubmissions();
         showToast(data.error || "처리에 실패했습니다.");
         return;
       }
+
+      if (action === "approve") {
+        if (data.submission) {
+          const i = cachedSubmissions.findIndex((x) => x.id === id);
+          if (i !== -1) cachedSubmissions[i] = data.submission;
+        }
+        if (data.match && !MATCHES.some((m) => m.id === data.match.id)) {
+          MATCHES.push(data.match);
+          state.players = computePlayers();
+          state.players.forEach((p) => state.selectedNames.add(p.name));
+          renderMvpTile();
+          renderPlayerPool();
+          renderLeaderboard();
+          renderPlayerProfile(state.searchedPlayerName);
+          renderMatches();
+        }
+        renderSubmissions();
+      }
       showToast(action === "approve" ? "승인 완료! 전적에 반영되었습니다." : action === "reject" ? "반려 처리되었습니다." : "삭제되었습니다.");
-      await fetchSubmissions();
-      if (action === "approve") await loadExtraMatchesAndRefresh();
     } catch {
+      cachedSubmissions = prevSubmissions;
+      renderSubmissions();
       showToast("서버 요청 중 오류가 발생했습니다.");
     }
   });
@@ -1833,7 +1945,7 @@ function initMatchUploads() {
     }
   });
 
-  $("#matches-container").addEventListener("change", async (e) => {
+  $("#matches-container").addEventListener("change", (e) => {
     const sel = e.target.closest("[data-match-hero-edit]");
     if (!sel) return;
     if (!requireAdmin("경기 영웅 수정")) return;
@@ -1849,13 +1961,36 @@ function initMatchUploads() {
     player.hero = newHero;
     player.role = newRole;
 
-    state.players = computePlayers();
-    state.players.forEach((p) => state.selectedNames.add(p.name));
-    renderMvpTile();
-    renderPlayerPool();
-    renderLeaderboard();
-    renderPlayerProfile(state.searchedPlayerName);
+    const mKey = String(matchId);
+    if (!pendingMatchEdits.has(mKey)) pendingMatchEdits.set(mKey, new Map());
+    pendingMatchEdits.get(mKey).set(`${teamKey}:${idx}`, {
+      team: teamKey,
+      playerIndex: idx,
+      hero: newHero,
+      role: newRole
+    });
+
     renderMatches();
+  });
+
+  $("#matches-container").addEventListener("click", async (e) => {
+    const saveBtn = e.target.closest("[data-save-match]");
+    if (!saveBtn) return;
+    if (!requireAdmin("경기 저장")) return;
+    const matchId = String(saveBtn.dataset.saveMatch);
+    const matchObj = MATCHES.find((m) => String(m.id) === matchId);
+    if (!matchObj) return;
+
+    const dirtyMap = pendingMatchEdits.get(matchId);
+    const changes = dirtyMap
+      ? Array.from(dirtyMap.values())
+      : [
+          ...matchObj.blue.map((p, idx) => ({ team: "blue", playerIndex: idx, hero: p.hero, role: p.role })),
+          ...matchObj.red.map((p, idx) => ({ team: "red", playerIndex: idx, hero: p.hero, role: p.role }))
+        ];
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = "저장 중...";
 
     try {
       const res = await fetch("/api/matches", {
@@ -1863,21 +1998,37 @@ function initMatchUploads() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           matchId,
-          team: teamKey,
-          playerIndex: idx,
-          hero: newHero,
-          role: newRole,
+          changes,
           adminId: "0103",
           adminPw: "0103"
         })
       });
+      const data = await res.json();
       if (!res.ok) {
-        showToast("서버 저장에 실패했습니다. (화면에는 임시 반영됨)");
+        showToast(data.error || "저장에 실패했습니다.");
+        saveBtn.disabled = false;
+        saveBtn.textContent = `저장 (${changes.length})`;
         return;
       }
-      showToast(`#${matchId} ${player.name}: ${newHero} (${ROLE_META[newRole]?.label || newRole}) 저장됨`);
+
+      if (Array.isArray(data.historyLog)) {
+        cachedMatchHistoryLog = data.historyLog;
+      }
+      pendingMatchEdits.delete(matchId);
+
+      state.players = computePlayers();
+      state.players.forEach((p) => state.selectedNames.add(p.name));
+      renderMvpTile();
+      renderPlayerPool();
+      renderLeaderboard();
+      renderPlayerProfile(state.searchedPlayerName);
+      renderMatches();
+
+      showToast(`#${matchId} ${matchObj.map} 저장 완료! (${data.date || "오늘"} 데이터 누적 저장됨)`);
     } catch {
-      showToast("정적 모드에서는 새로고침 시 초기화됩니다.");
+      showToast("서버 요청 중 오류가 발생했습니다.");
+      saveBtn.disabled = false;
+      saveBtn.textContent = "저장";
     }
   });
 
