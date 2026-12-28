@@ -58,31 +58,47 @@ module.exports = async function handler(req, res) {
     const contentType = imgRes.headers.get("content-type") || "image/jpeg";
     const base64Data = Buffer.from(await imgRes.arrayBuffer()).toString("base64");
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: PROMPT },
-                { inline_data: { mime_type: contentType, data: base64Data } }
-              ]
-            }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.1
-          }
-        })
-      }
-    );
+    const MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    let geminiRes = null;
+    let geminiData = null;
 
-    const geminiData = await geminiRes.json();
-    if (!geminiRes.ok) {
-      return res.status(502).json({ error: geminiData?.error?.message || "Gemini API 분석 실패" });
+    for (const model of MODELS) {
+      geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: PROMPT },
+                  { inline_data: { mime_type: contentType, data: base64Data } }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.1
+            }
+          })
+        }
+      );
+
+      geminiData = await geminiRes.json();
+      if (geminiRes.ok) break;
+
+      const msg = geminiData?.error?.message || "";
+      const isTransient = geminiRes.status === 503 || geminiRes.status === 429 || /high demand|overload|unavailable/i.test(msg);
+      if (!isTransient) break;
+    }
+
+    if (!geminiRes || !geminiRes.ok) {
+      const rawMsg = geminiData?.error?.message || "Gemini API 분석 실패";
+      const friendlyMsg = /high demand|overload|unavailable/i.test(rawMsg)
+        ? "현재 Google Gemini AI 서버에 요청이 몰려 일시적으로 혼잡합니다. 잠시 후 다시 시도해 주세요."
+        : rawMsg;
+      return res.status(502).json({ error: friendlyMsg });
     }
 
     const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
