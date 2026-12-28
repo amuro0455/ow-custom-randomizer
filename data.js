@@ -237,3 +237,53 @@ window.OW_DATA.HERO_PORTRAITS = {
   "루시우": "assets/heroes/lucio.png",
   "젠야타": "assets/heroes/zenyatta.png"
 };
+
+window.OW_DATA.HERO_ROLES = {
+  // 돌격 (Tank)
+  "D.Va": "tank", "디바": "tank",
+  "둠피스트": "tank",
+  "라마트라": "tank",
+  "라인하르트": "tank",
+  "레킹볼": "tank",
+  "로드호그": "tank",
+  "마우가": "tank",
+  "시그마": "tank",
+  "오리사": "tank",
+  "윈스턴": "tank",
+  "자리야": "tank",
+  "정커퀸": "tank",
+  "해저드": "tank",
+  // 공격 (DPS)
+  "겐지": "dps",
+  "리퍼": "dps",
+  "메이": "dps",
+  "바스티온": "dps",
+  "벤처": "dps",
+  "소전": "dps",
+  "솔저: 76": "dps", "솔저76": "dps",
+  "솜브라": "dps",
+  "시메트라": "dps",
+  "애쉬": "dps",
+  "에코": "dps",
+  "위도우메이커": "dps",
+  "정크랫": "dps",
+  "캐서디": "dps",
+  "토르비욘": "dps",
+  "트레이서": "dps",
+  "파라": "dps",
+  "프레야": "dps",
+  "한조": "dps",
+  "안란": "dps",
+  // 지원 (Support)
+  "라이프위버": "support",
+  "루시우": "support",
+  "메르시": "support",
+  "모이라": "support",
+  "바티스트": "support",
+  "브리기테": "support",
+  "아나": "support",
+  "일리아리": "support",
+  "젠야타": "support",
+  "주노": "support",
+  "키리코": "support"
+};

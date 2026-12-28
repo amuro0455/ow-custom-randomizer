@@ -1,4 +1,4 @@
-const { MATCHES, MAPS, ROLE_META, HERO_PORTRAITS } = window.OW_DATA;
+const { MATCHES, MAPS, ROLE_META, HERO_PORTRAITS, HERO_ROLES } = window.OW_DATA;
 
 // ==========================================
 // 1. Stats Aggregation & OP Score Engine
@@ -195,6 +195,38 @@ function heroAvatarHTML(heroName, size = "") {
   return `<img class="hero-avatar ${size}" src="${src}" alt="${heroName || "플레이어"}" loading="lazy" onerror="this.src='assets/pachimari.png'" />`;
 }
 
+function getHeroRole(heroName) {
+  if (!heroName || !HERO_ROLES) return null;
+  const trimmed = String(heroName).trim();
+  if (HERO_ROLES[trimmed]) return HERO_ROLES[trimmed];
+  const lower = trimmed.toLowerCase();
+  for (const [k, v] of Object.entries(HERO_ROLES)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return null;
+}
+
+function buildHeroSelectHTML(selectedHero, extraAttrs = "") {
+  const allHeroes = Object.keys(HERO_ROLES || HERO_PORTRAITS || {});
+  const seen = new Set();
+  const list = [];
+  if (selectedHero && !allHeroes.includes(selectedHero)) {
+    seen.add(selectedHero);
+    list.push(selectedHero);
+  }
+  for (const h of allHeroes) {
+    if (h === "디바" || h === "솔저76") continue;
+    if (!seen.has(h)) {
+      seen.add(h);
+      list.push(h);
+    }
+  }
+  const options = list
+    .map((h) => `<option value="${h}" ${h === selectedHero ? "selected" : ""}>${h}</option>`)
+    .join("");
+  return `<select class="inline-hero-select" ${extraAttrs}>${options}</select>`;
+}
+
 function updateAdminUI() {
   const authBtn = $("#btn-admin-auth");
   const authLabel = $("#admin-auth-label");
@@ -244,6 +276,7 @@ function initAdminAuth() {
       sessionStorage.removeItem("purudang-admin");
       updateAdminUI();
       renderSubmissions();
+      renderMatches();
       showToast("관리자 로그아웃되었습니다.");
     } else {
       openAdminModal();
@@ -264,6 +297,7 @@ function initAdminAuth() {
       sessionStorage.setItem("purudang-admin", "1");
       updateAdminUI();
       renderSubmissions();
+      renderMatches();
       dialog.close();
       showToast("관리자 로그인 성공! 팀 랜덤 및 팀원 추가가 활성화되었습니다.");
     } else {
@@ -992,7 +1026,7 @@ function renderMatches() {
     const redMvp = getMatchMvpName(m.red, m.durationSec);
     const blueWon = m.winner === "blue";
 
-    const renderSide = (players, sideName, won, mvpName) => `
+    const renderSide = (players, sideKey, sideName, won, mvpName) => `
       <div class="match-team-block ${won ? "win" : "lose"}">
         <div class="match-team-label ${won ? "win-text" : "lose-text"}">
           <span>${sideName} (${won ? "승리" : "패배"})</span>
@@ -1011,14 +1045,17 @@ function renderMatches() {
           </thead>
           <tbody>
             ${players
-              .map((p) => {
+              .map((p, idx) => {
                 const playerObj = state.players.find((x) => x.name === p.name);
                 const tBadge = playerObj ? `<span class="tier-badge tier-${playerObj.tier}">${tierLabel(playerObj.tier)}</span>` : "";
                 const badge = p.name === mvpName ? (won ? `<span class="mvp-badge">MVP</span>` : `<span class="ace-badge">ACE</span>`) : "";
+                const heroCell = state.isAdmin
+                  ? buildHeroSelectHTML(p.hero, `data-match-hero-edit="1" data-match-id="${m.id}" data-team="${sideKey}" data-idx="${idx}" title="영웅 변경 (포지션 자동 반영)"`)
+                  : p.hero;
                 return `
                 <tr>
                   <td>${roleBadgeHTML(p.role)} <strong>${p.name}</strong> ${tBadge} ${badge}</td>
-                  <td><span class="player-cell">${heroAvatarHTML(p.hero, "sm")} ${p.hero}</span></td>
+                  <td><span class="player-cell">${heroAvatarHTML(p.hero, "sm")} ${heroCell}</span></td>
                   <td>${p.elim}/${p.assist}/${p.death}</td>
                   <td>${p.dmg.toLocaleString()}</td>
                   <td>${p.heal.toLocaleString()}</td>
@@ -1044,8 +1081,8 @@ function renderMatches() {
           <span class="match-pill">${blueWon ? "🔵 블루팀 승리" : "🔴 레드팀 승리"}</span>
         </div>
         <div class="match-teams">
-          ${renderSide(m.blue, "블루팀", blueWon, blueMvp)}
-          ${renderSide(m.red, "레드팀", !blueWon, redMvp)}
+          ${renderSide(m.blue, "blue", "블루팀", blueWon, blueMvp)}
+          ${renderSide(m.red, "red", "레드팀", !blueWon, redMvp)}
         </div>
       </article>
     `;
@@ -1354,24 +1391,42 @@ async function loadExtraMatchesAndRefresh() {
     if (!res.ok) return;
     const data = await res.json();
     const baseLen = window.OW_DATA.MATCHES.length;
+    let changed = false;
+
     if (Array.isArray(data.matches) && data.matches.length > 0) {
       const existingIds = new Set(MATCHES.map((m) => m.id));
-      let added = false;
       for (const m of data.matches) {
         if (!existingIds.has(m.id)) {
           MATCHES.push(m);
-          added = true;
+          changed = true;
         }
       }
-      if (added || MATCHES.length !== baseLen) {
-        state.players = computePlayers();
-        state.players.forEach((p) => state.selectedNames.add(p.name));
-        renderMvpTile();
-        renderPlayerPool();
-        renderLeaderboard();
-        renderPlayerProfile(state.searchedPlayerName);
-        renderMatches();
+    }
+
+    if (data.overrides && typeof data.overrides === "object") {
+      for (const [mId, patchMap] of Object.entries(data.overrides)) {
+        const target = MATCHES.find((m) => String(m.id) === String(mId));
+        if (!target || !patchMap) continue;
+        for (const [key, val] of Object.entries(patchMap)) {
+          const [team, idxStr] = key.split(":");
+          const idx = Number(idxStr);
+          if (target[team] && target[team][idx] && val) {
+            if (val.hero) target[team][idx].hero = val.hero;
+            if (val.role) target[team][idx].role = val.role;
+            changed = true;
+          }
+        }
       }
+    }
+
+    if (changed || MATCHES.length !== baseLen) {
+      state.players = computePlayers();
+      state.players.forEach((p) => state.selectedNames.add(p.name));
+      renderMvpTile();
+      renderPlayerPool();
+      renderLeaderboard();
+      renderPlayerProfile(state.searchedPlayerName);
+      renderMatches();
     }
   } catch {
     // Static mode fallback
@@ -1391,7 +1446,8 @@ function renderSubmissions() {
       const dt = new Date(s.createdAt).toLocaleString("ko-KR");
       const canApprove = state.isAdmin && s.status === "pending_approval";
       const canReject = state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval");
-      const renderParsedTable = (players, label, won) => `
+      const canEditSubHero = state.isAdmin && (s.status === "pending_approval" || s.status === "pending_parse");
+      const renderParsedTable = (players, sideKey, label, won) => `
         <div class="match-team-block ${won ? "win" : "lose"}" style="border-radius:var(--radius-sm);padding:8px 10px;">
           <div class="match-team-label ${won ? "win-text" : "lose-text"}">
             <span>${label} (${won ? "승리" : "패배"})</span>
@@ -1402,18 +1458,21 @@ function renderSubmissions() {
             </thead>
             <tbody>
               ${players
-                .map(
-                  (p) => `
+                .map((p, idx) => {
+                  const heroCell = canEditSubHero
+                    ? buildHeroSelectHTML(p.hero, `data-sub-hero-edit="1" data-sub-id="${s.id}" data-team="${sideKey}" data-idx="${idx}" title="영웅 변경 (포지션 자동 반영)"`)
+                    : p.hero;
+                  return `
                 <tr>
                   <td>${roleBadgeHTML(p.role)} <strong>${p.name}</strong></td>
-                  <td>${heroAvatarHTML(p.hero, "sm")} ${p.hero}</td>
+                  <td><span class="player-cell">${heroAvatarHTML(p.hero, "sm")} ${heroCell}</span></td>
                   <td>${p.elim}/${p.assist}/${p.death}</td>
                   <td>${p.dmg.toLocaleString()}</td>
                   <td>${p.heal.toLocaleString()}</td>
                   <td>${p.mit.toLocaleString()}</td>
                 </tr>
-              `
-                )
+              `;
+                })
                 .join("")}
             </tbody>
           </table>
@@ -1425,8 +1484,8 @@ function renderSubmissions() {
           <details class="parsed-preview-details" ${s.status === "pending_approval" ? "open" : ""}>
             <summary>📊 분석된 경기 데이터 확인 (${s.parsedMatch.map} · ${s.parsedMatch.mode} · ${s.parsedMatch.format} · ${s.parsedMatch.duration} · ${s.parsedMatch.winner === "blue" ? "블루팀 승" : "레드팀 승"})</summary>
             <div class="parsed-teams-grid">
-              ${renderParsedTable(s.parsedMatch.blue, "블루팀", s.parsedMatch.winner === "blue")}
-              ${renderParsedTable(s.parsedMatch.red, "레드팀", s.parsedMatch.winner === "red")}
+              ${renderParsedTable(s.parsedMatch.blue, "blue", "블루팀", s.parsedMatch.winner === "blue")}
+              ${renderParsedTable(s.parsedMatch.red, "red", "레드팀", s.parsedMatch.winner === "red")}
             </div>
           </details>
         `
@@ -1600,6 +1659,17 @@ function initMatchUploads() {
   }
 
   if (manualModal) {
+    $("#mp-rosters-wrap").addEventListener("input", (e) => {
+      const heroInput = e.target.closest('input[data-f="hero"]');
+      if (!heroInput) return;
+      const detected = getHeroRole(heroInput.value);
+      if (detected) {
+        const row = heroInput.closest("tr");
+        const roleSelect = row?.querySelector('select[data-f="role"]');
+        if (roleSelect) roleSelect.value = detected;
+      }
+    });
+
     $("#mp-format").addEventListener("change", () => renderManualRosters($("#mp-format").value, null));
     $("#btn-close-manual-modal").addEventListener("click", () => manualModal.close());
     $("#btn-cancel-manual").addEventListener("click", () => manualModal.close());
@@ -1722,6 +1792,92 @@ function initMatchUploads() {
       if (action === "approve") await loadExtraMatchesAndRefresh();
     } catch {
       showToast("서버 요청 중 오류가 발생했습니다.");
+    }
+  });
+
+  $("#submission-queue-list").addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-sub-hero-edit]");
+    if (!sel) return;
+    if (!requireAdmin("영웅 수정")) return;
+    const sub = cachedSubmissions.find((x) => x.id === sel.dataset.subId);
+    const teamKey = sel.dataset.team;
+    const idx = Number(sel.dataset.idx);
+    const player = sub?.parsedMatch?.[teamKey]?.[idx];
+    if (!player) return;
+
+    const newHero = sel.value;
+    const newRole = getHeroRole(newHero) || player.role;
+    player.hero = newHero;
+    player.role = newRole;
+
+    try {
+      const res = await fetch("/api/submissions/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: sub.id,
+          action: "set_parsed",
+          parsedMatch: sub.parsedMatch,
+          adminId: "0103",
+          adminPw: "0103"
+        })
+      });
+      if (!res.ok) {
+        showToast("영웅 수정 저장에 실패했습니다.");
+        return;
+      }
+      renderSubmissions();
+      showToast(`${player.name}: ${newHero} (${ROLE_META[newRole]?.label || newRole}) 변경됨`);
+    } catch {
+      showToast("서버 요청 중 오류가 발생했습니다.");
+    }
+  });
+
+  $("#matches-container").addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-match-hero-edit]");
+    if (!sel) return;
+    if (!requireAdmin("경기 영웅 수정")) return;
+    const matchId = sel.dataset.matchId;
+    const teamKey = sel.dataset.team;
+    const idx = Number(sel.dataset.idx);
+    const matchObj = MATCHES.find((m) => String(m.id) === String(matchId));
+    const player = matchObj?.[teamKey]?.[idx];
+    if (!player) return;
+
+    const newHero = sel.value;
+    const newRole = getHeroRole(newHero) || player.role;
+    player.hero = newHero;
+    player.role = newRole;
+
+    state.players = computePlayers();
+    state.players.forEach((p) => state.selectedNames.add(p.name));
+    renderMvpTile();
+    renderPlayerPool();
+    renderLeaderboard();
+    renderPlayerProfile(state.searchedPlayerName);
+    renderMatches();
+
+    try {
+      const res = await fetch("/api/matches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          matchId,
+          team: teamKey,
+          playerIndex: idx,
+          hero: newHero,
+          role: newRole,
+          adminId: "0103",
+          adminPw: "0103"
+        })
+      });
+      if (!res.ok) {
+        showToast("서버 저장에 실패했습니다. (화면에는 임시 반영됨)");
+        return;
+      }
+      showToast(`#${matchId} ${player.name}: ${newHero} (${ROLE_META[newRole]?.label || newRole}) 저장됨`);
+    } catch {
+      showToast("정적 모드에서는 새로고침 시 초기화됩니다.");
     }
   });
 
