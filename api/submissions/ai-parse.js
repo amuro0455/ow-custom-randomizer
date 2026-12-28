@@ -21,7 +21,7 @@ const PROMPT = `You are an Overwatch 2 scoreboard OCR parser. Extract the match 
 }
 Rules:
 - role must be one of "tank", "dps", "support" (blue/red icons: shield=tank, 3 bullets=dps, plus=support).
-- hero must be Korean Overwatch 2 hero name (e.g. D.Va, 윈스턴, 자리야, 시그마, 라인하르트, 마우가, 정커퀸, 오리사, 트레이서, 리퍼, 애쉬, 겐지, 솔저: 76, 에코, 한조, 캐서디, 바스티온, 파라, 소전, 솜브라, 시메트라, 프레야, 안란, 아나, 키리코, 모이라, 주노, 메르시, 바티스트, 루시우, 젠야타).
+- hero must be Korean Overwatch 2 hero name (e.g. D.Va, 윈스턴, 자리야, 시그마, 라인하르트, 마우가, 정커퀸, 오리사, 트레이서, 리퍼, 애쉬, 겐지, 솔저: 76, 에코, 한조, 캐서디, 바스티온, 파라, 소전, 솜브라, 시메트라, 프레야, 안란, 시에라, 시온, 아나, 키리코, 모이라, 주노, 메르시, 바티스트, 루시우, 젠야타).
 - mode must be one of "쟁탈", "호위", "혼합", "밀기", "플래시포인트", "격돌".
 - winner is "blue" or "red" (check which team is on fire / winning score at top or filename).
 - Return ONLY valid JSON.`;

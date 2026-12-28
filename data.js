@@ -228,6 +228,8 @@ window.OW_DATA.HERO_PORTRAITS = {
   "시메트라": "assets/heroes/symmetra.png",
   "프레야": "assets/heroes/freja.png",
   "안란": "assets/heroes/anran.png",
+  "시에라": "assets/heroes/sierra.png",
+  "시온": "assets/heroes/shion.png",
   "아나": "assets/heroes/ana.png",
   "키리코": "assets/heroes/kiriko.png",
   "모이라": "assets/heroes/moira.png",
@@ -274,6 +276,8 @@ window.OW_DATA.HERO_ROLES = {
   "프레야": "dps",
   "한조": "dps",
   "안란": "dps",
+  "시에라": "dps",
+  "시온": "dps",
   // 지원 (Support)
   "라이프위버": "support",
   "루시우": "support",
