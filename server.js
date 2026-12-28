@@ -121,7 +121,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && urlPath === "/api/submissions/action") {
     try {
       const body = await collectBody(req);
-      const { id, action, adminId, adminPw } = body;
+      const { id, action, adminId, adminPw, parsedMatch } = body;
       if (adminId !== "0103" || adminPw !== "0103") {
         return sendJson(res, 403, { error: "관리자 인증이 필요합니다." });
       }
@@ -131,6 +131,16 @@ const server = http.createServer(async (req, res) => {
       if (idx === -1) return sendJson(res, 404, { error: "항목을 찾을 수 없습니다." });
 
       const item = submissions[idx];
+      if (action === "set_parsed") {
+        if (!parsedMatch) {
+          return sendJson(res, 400, { error: "parsedMatch 데이터가 필요합니다." });
+        }
+        item.parsedMatch = parsedMatch;
+        item.status = "pending_approval";
+        item.parsedAt = new Date().toISOString();
+        writeJson(SUBMISSIONS_FILE, submissions);
+        return sendJson(res, 200, { submission: item });
+      }
       if (action === "approve") {
         if (!item.parsedMatch) {
           return sendJson(res, 400, { error: "아직 AI가 분석한 경기 데이터가 없습니다. (자정 분석 후 승인 가능)" });

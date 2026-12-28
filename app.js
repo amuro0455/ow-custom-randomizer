@@ -1444,6 +1444,7 @@ function renderSubmissions() {
               <div class="most-hero-sub">제출자: ${s.uploader} · ${dt}${s.note ? ` · ${s.note}` : ""}</div>
             </div>
             <div class="submission-actions">
+              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-secondary btn-xs" data-sub-action="manual_parse">📝 수동 입력/분석</button>` : ""}
               ${canApprove ? `<button type="button" class="btn-amber btn-xs" data-sub-action="approve">✅ 승인 (반영)</button>` : ""}
               ${canReject ? `<button type="button" class="btn-ghost btn-xs" data-sub-action="reject">반려</button>` : ""}
               ${state.isAdmin ? `<button type="button" class="btn-ghost btn-xs" data-sub-action="delete">삭제</button>` : ""}
@@ -1526,6 +1527,135 @@ function initMatchUploads() {
     });
   }
 
+  let activeManualSubId = null;
+  const manualModal = $("#manual-parse-modal");
+
+  function buildManualRows(teamKey, count, existing = []) {
+    return Array.from({ length: count }, (_, i) => {
+      const p = existing[i] || {};
+      return `
+        <tr data-mp-team="${teamKey}">
+          <td><input type="text" data-f="name" list="player-datalist" value="${p.name || ""}" placeholder="닉네임" required /></td>
+          <td>
+            <select data-f="role">
+              <option value="tank" ${p.role === "tank" ? "selected" : ""}>돌격</option>
+              <option value="dps" ${!p.role || p.role === "dps" ? "selected" : ""}>공격</option>
+              <option value="support" ${p.role === "support" ? "selected" : ""}>지원</option>
+            </select>
+          </td>
+          <td><input type="text" data-f="hero" list="hero-datalist" value="${p.hero || ""}" placeholder="영웅" required /></td>
+          <td><input type="number" data-f="elim" min="0" value="${p.elim ?? 0}" required /></td>
+          <td><input type="number" data-f="assist" min="0" value="${p.assist ?? 0}" required /></td>
+          <td><input type="number" data-f="death" min="0" value="${p.death ?? 0}" required /></td>
+          <td><input type="number" data-f="dmg" min="0" value="${p.dmg ?? 0}" required /></td>
+          <td><input type="number" data-f="heal" min="0" value="${p.heal ?? 0}" required /></td>
+          <td><input type="number" data-f="mit" min="0" value="${p.mit ?? 0}" required /></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderManualRosters(format, parsed) {
+    const count = format === "5v5" ? 5 : 6;
+    const blueExisting = parsed ? parsed.blue : [];
+    const redExisting = parsed ? parsed.red : [];
+    $("#mp-rosters-wrap").innerHTML = `
+      <div class="manual-team-box">
+        <h4 style="color:var(--op-blue-team)">블루팀 (${count}명)</h4>
+        <table class="manual-table">
+          <thead><tr><th>플레이어</th><th>포지션</th><th>영웅</th><th>처치</th><th>도움</th><th>죽음</th><th>피해</th><th>치유</th><th>경감</th></tr></thead>
+          <tbody>${buildManualRows("blue", count, blueExisting)}</tbody>
+        </table>
+      </div>
+      <div class="manual-team-box">
+        <h4 style="color:var(--op-red)">레드팀 (${count}명)</h4>
+        <table class="manual-table">
+          <thead><tr><th>플레이어</th><th>포지션</th><th>영웅</th><th>처치</th><th>도움</th><th>죽음</th><th>피해</th><th>치유</th><th>경감</th></tr></thead>
+          <tbody>${buildManualRows("red", count, redExisting)}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function openManualParseModal(sub) {
+    activeManualSubId = sub.id;
+    $("#manual-parse-img").src = sub.imageUrl;
+    $("#mp-map").innerHTML = MAPS.map((m) => `<option value="${m.name}">${m.name} (${m.mode})</option>`).join("");
+    $("#hero-datalist").innerHTML = Object.keys(HERO_PORTRAITS || {}).map((h) => `<option value="${h}"></option>`).join("");
+
+    const pm = sub.parsedMatch;
+    if (pm) {
+      $("#mp-map").value = pm.map;
+      $("#mp-format").value = pm.format;
+      $("#mp-duration").value = pm.duration;
+      $("#mp-winner").value = pm.winner;
+    } else {
+      $("#mp-format").value = "6v6";
+      $("#mp-duration").value = "12:00";
+      $("#mp-winner").value = "blue";
+    }
+    renderManualRosters($("#mp-format").value, pm);
+    manualModal.showModal();
+  }
+
+  if (manualModal) {
+    $("#mp-format").addEventListener("change", () => renderManualRosters($("#mp-format").value, null));
+    $("#btn-close-manual-modal").addEventListener("click", () => manualModal.close());
+    $("#btn-cancel-manual").addEventListener("click", () => manualModal.close());
+
+    $("#manual-parse-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeManualSubId || !requireAdmin("수동 분석 저장")) return;
+      const mapName = $("#mp-map").value;
+      const mapObj = MAPS.find((m) => m.name === mapName) || MAPS[0];
+      const dur = $("#mp-duration").value.trim();
+      const [mm, ss] = dur.split(":").map(Number);
+      const durationSec = (mm || 0) * 60 + (ss || 0);
+
+      const collectTeam = (teamKey) =>
+        [...document.querySelectorAll(`tr[data-mp-team="${teamKey}"]`)].map((tr) => ({
+          name: tr.querySelector('[data-f="name"]').value.trim(),
+          role: tr.querySelector('[data-f="role"]').value,
+          hero: tr.querySelector('[data-f="hero"]').value.trim(),
+          elim: Number(tr.querySelector('[data-f="elim"]').value) || 0,
+          assist: Number(tr.querySelector('[data-f="assist"]').value) || 0,
+          death: Number(tr.querySelector('[data-f="death"]').value) || 0,
+          dmg: Number(tr.querySelector('[data-f="dmg"]').value) || 0,
+          heal: Number(tr.querySelector('[data-f="heal"]').value) || 0,
+          mit: Number(tr.querySelector('[data-f="mit"]').value) || 0
+        }));
+
+      const parsedMatch = {
+        map: mapObj.name,
+        mode: mapObj.mode,
+        format: $("#mp-format").value,
+        duration: dur,
+        durationSec,
+        winner: $("#mp-winner").value,
+        blue: collectTeam("blue"),
+        red: collectTeam("red")
+      };
+
+      try {
+        const res = await fetch("/api/submissions/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: activeManualSubId, action: "set_parsed", parsedMatch, adminId: "0103", adminPw: "0103" })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "저장에 실패했습니다.");
+          return;
+        }
+        manualModal.close();
+        showToast("분석 결과가 저장되었습니다! 승인 버튼을 눌러 반영하세요.");
+        await fetchSubmissions();
+      } catch {
+        showToast("서버 요청 중 오류가 발생했습니다.");
+      }
+    });
+  }
+
   $("#submission-queue-list").addEventListener("click", async (e) => {
     const zoomImg = e.target.closest("[data-zoom-src]");
     if (zoomImg && lightbox) {
@@ -1537,10 +1667,16 @@ function initMatchUploads() {
 
     const btn = e.target.closest("[data-sub-action]");
     if (!btn) return;
-    if (!requireAdmin("승인/반려")) return;
+    if (!requireAdmin("승인/반려/수동분석")) return;
     const item = btn.closest("[data-sub-id]");
     const id = item.dataset.subId;
     const action = btn.dataset.subAction;
+
+    if (action === "manual_parse") {
+      const sub = cachedSubmissions.find((x) => x.id === id);
+      if (sub && manualModal) openManualParseModal(sub);
+      return;
+    }
 
     try {
       const res = await fetch("/api/submissions/action", {

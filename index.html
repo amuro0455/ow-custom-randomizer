@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light" />
   <title>푸르당.GG — 파치마리와 즐겜!</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1" />
-  <link rel="stylesheet" href="styles.css?v=20261228e" />
+  <link rel="stylesheet" href="styles.css?v=20261228f" />
 </head>
 <body>
   <header class="topbar">
@@ -475,6 +475,51 @@
     </form>
   </dialog>
 
+  <!-- Admin Manual Parse Modal -->
+  <dialog id="manual-parse-modal" class="opgg-dialog manual-parse-dialog" aria-labelledby="manual-parse-title">
+    <div class="dialog-header">
+      <div class="dialog-title-wrap">
+        <h2 id="manual-parse-title">📝 관리자 수동 경기 데이터 입력</h2>
+      </div>
+      <button type="button" class="btn-icon-close" id="btn-close-manual-modal" aria-label="닫기">✕</button>
+    </div>
+    <form class="dialog-body" id="manual-parse-form">
+      <div class="manual-img-wrap">
+        <img id="manual-parse-img" src="" alt="첨부된 경기 스샷" />
+      </div>
+      <div class="manual-meta-grid">
+        <label class="admin-field">
+          <span>전장</span>
+          <select id="mp-map" required></select>
+        </label>
+        <label class="admin-field">
+          <span>포맷</span>
+          <select id="mp-format">
+            <option value="6v6">6v6</option>
+            <option value="5v5">5v5</option>
+          </select>
+        </label>
+        <label class="admin-field">
+          <span>경기 시간 (분:초)</span>
+          <input type="text" id="mp-duration" value="12:00" placeholder="12:00" pattern="\d+:\d{2}" required />
+        </label>
+        <label class="admin-field">
+          <span>승리 팀</span>
+          <select id="mp-winner">
+            <option value="blue">블루팀 승리</option>
+            <option value="red">레드팀 승리</option>
+          </select>
+        </label>
+      </div>
+      <div id="mp-rosters-wrap" class="manual-rosters-wrap"></div>
+      <datalist id="hero-datalist"></datalist>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn-secondary" id="btn-cancel-manual">취소</button>
+        <button type="submit" class="btn-amber">분석 결과 저장 (승인 대기)</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Uploaded Screenshot Lightbox Modal -->
   <dialog id="image-lightbox-modal" class="opgg-dialog image-lightbox-dialog" aria-labelledby="lightbox-title">
     <div class="dialog-header">
@@ -505,7 +550,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=20261228c"></script>
-  <script src="app.js?v=20261228c"></script>
+  <script src="data.js?v=20261228f"></script>
+  <script src="app.js?v=20261228f"></script>
 </body>
 </html>

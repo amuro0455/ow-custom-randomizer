@@ -1384,6 +1384,26 @@ tbody tr:hover { background: var(--bg-hover); }
 .image-lightbox-dialog { width: min(1160px, 95vw); }
 .lightbox-body { padding: 14px; display: flex; justify-content: center; align-items: center; background: var(--bg-page); }
 .lightbox-body img { max-width: 100%; max-height: 82vh; border-radius: var(--radius-sm); object-fit: contain; display: block; }
+
+.manual-parse-dialog { width: min(1040px, 96vw); }
+.manual-img-wrap { max-height: 260px; overflow: auto; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background: var(--bg-page); text-align: center; }
+.manual-img-wrap img { max-width: 100%; max-height: 250px; object-fit: contain; }
+.manual-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.manual-meta-grid .admin-field span { font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); }
+.manual-meta-grid select, .manual-meta-grid input {
+  padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--bg-elevated); color: var(--text-primary); font: inherit; font-size: 0.82rem;
+}
+.manual-rosters-wrap { display: flex; flex-direction: column; gap: 12px; }
+.manual-team-box { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 10px; background: var(--bg-elevated); overflow-x: auto; }
+.manual-team-box h4 { margin: 0 0 8px; font-size: 0.82rem; }
+.manual-table { width: 100%; min-inline-size: 660px; border-collapse: collapse; font-size: 0.76rem; }
+.manual-table th, .manual-table td { padding: 4px; border-bottom: 1px solid var(--border-subtle); }
+.manual-table input, .manual-table select {
+  width: 100%; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border-strong);
+  background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 0.74rem; min-width: 52px;
+}
+@media (max-width: 720px) { .manual-meta-grid { grid-template-columns: repeat(2, 1fr); } }
 .submission-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .submission-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.84rem; }
 .status-pill { font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
