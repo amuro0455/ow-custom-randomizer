@@ -1444,7 +1444,8 @@ function renderSubmissions() {
               <div class="most-hero-sub">제출자: ${s.uploader} · ${dt}${s.note ? ` · ${s.note}` : ""}</div>
             </div>
             <div class="submission-actions">
-              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-secondary btn-xs" data-sub-action="manual_parse">📝 수동 입력/분석</button>` : ""}
+              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-amber btn-xs" data-sub-action="ai_parse">🤖 AI 자동 분석</button>` : ""}
+              ${state.isAdmin && (s.status === "pending_parse" || s.status === "pending_approval") ? `<button type="button" class="btn-secondary btn-xs" data-sub-action="manual_parse">📝 수동 입력</button>` : ""}
               ${canApprove ? `<button type="button" class="btn-amber btn-xs" data-sub-action="approve">✅ 승인 (반영)</button>` : ""}
               ${canReject ? `<button type="button" class="btn-ghost btn-xs" data-sub-action="reject">반려</button>` : ""}
               ${state.isAdmin ? `<button type="button" class="btn-ghost btn-xs" data-sub-action="delete">삭제</button>` : ""}
@@ -1671,6 +1672,33 @@ function initMatchUploads() {
     const item = btn.closest("[data-sub-id]");
     const id = item.dataset.subId;
     const action = btn.dataset.subAction;
+
+    if (action === "ai_parse") {
+      btn.disabled = true;
+      const origText = btn.textContent;
+      btn.textContent = "⏳ AI 분석 중...";
+      try {
+        const res = await fetch("/api/submissions/ai-parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, adminId: "0103", adminPw: "0103" })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "AI 분석에 실패했습니다.");
+          btn.disabled = false;
+          btn.textContent = origText;
+          return;
+        }
+        showToast("AI 분석 완료! 아래 결과를 확인한 뒤 승인 버튼을 눌러주세요.");
+        await fetchSubmissions();
+      } catch {
+        showToast("AI 분석 요청 중 오류가 발생했습니다.");
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+      return;
+    }
 
     if (action === "manual_parse") {
       const sub = cachedSubmissions.find((x) => x.id === id);

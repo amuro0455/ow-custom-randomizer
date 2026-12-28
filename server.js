@@ -117,6 +117,50 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // API: Admin AI parse via GEMINI_API_KEY
+  if (req.method === "POST" && urlPath === "/api/submissions/ai-parse") {
+    try {
+      const body = await collectBody(req);
+      const { id, adminId, adminPw } = body;
+      if (adminId !== "0103" || adminPw !== "0103") {
+        return sendJson(res, 403, { error: "관리자 인증이 필요합니다." });
+      }
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return sendJson(res, 400, {
+          error: "GEMINI_API_KEY 환경변수가 없습니다. 수동 입력/분석을 이용하거나 GEMINI_API_KEY를 설정하세요."
+        });
+      }
+      const submissions = readJson(SUBMISSIONS_FILE);
+      const item = submissions.find((s) => s.id === id);
+      if (!item) return sendJson(res, 404, { error: "항목을 찾을 수 없습니다." });
+
+      const localImg = path.join(ROOT, item.imageUrl);
+      const base64Data = fs.readFileSync(localImg).toString("base64");
+      const ext = path.extname(localImg).toLowerCase() === ".png" ? "image/png" : "image/jpeg";
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "Extract Overwatch 2 Korean scoreboard to JSON with map, mode, format, duration, durationSec, winner(blue|red), blue[], red[] where each player has name, role(tank|dps|support), hero, elim, assist, death, dmg, heal, mit." }, { inline_data: { mime_type: ext, data: base64Data } }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+          })
+        }
+      );
+      const gData = await geminiRes.json();
+      if (!geminiRes.ok) return sendJson(res, 502, { error: gData?.error?.message || "Gemini API 분석 실패" });
+      item.parsedMatch = JSON.parse(gData.candidates[0].content.parts[0].text);
+      item.status = "pending_approval";
+      item.parsedAt = new Date().toISOString();
+      writeJson(SUBMISSIONS_FILE, submissions);
+      return sendJson(res, 200, { submission: item });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message || "AI 분석 실패" });
+    }
+  }
+
   // API: Admin approve / reject / delete submission
   if (req.method === "POST" && urlPath === "/api/submissions/action") {
     try {
