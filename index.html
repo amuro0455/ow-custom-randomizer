@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
   <title>푸르당.GG — 파치마리와 즐겜!</title>
-  <link rel="icon" type="image/png" href="assets/pachimari-ana.png" />
-  <link rel="stylesheet" href="styles.css?v=20261227p" />
+  <link rel="icon" type="image/png" href="assets/favicon.png?v=1" />
+  <link rel="stylesheet" href="styles.css?v=20261228e" />
 </head>
 <body>
   <header class="topbar">
@@ -409,10 +409,45 @@
       </div>
     </section>
 
-    <!-- TAB 4: MATCH HISTORY -->
+    <!-- TAB 4: MATCH HISTORY & SCREENSHOT UPLOAD -->
     <section id="panel-matches" role="tabpanel" aria-labelledby="tab-matches" class="tab-panel" hidden>
-      <div class="panel-shell matches-stack" id="matches-container">
-        <!-- Populated by JS -->
+      <div class="panel-shell matches-page-stack">
+        <!-- Screenshot Upload & Admin Approval Queue -->
+        <article class="card upload-panel">
+          <div class="card-header">
+            <div>
+              <h2>📸 경기 결과 스크린샷 첨부</h2>
+              <p class="card-sub">매일 자정(00:00) AI가 첨부된 사진을 분석해 승인 대기열에 등록하며, <strong>관리자 승인 후</strong> 최종 전적에 반영됩니다.</p>
+            </div>
+            <span class="season-pill" id="server-mode-pill">테스트 서버 확인 중...</span>
+          </div>
+
+          <form class="upload-form" id="match-upload-form">
+            <label class="upload-dropzone" for="match-upload-file">
+              <input type="file" id="match-upload-file" accept="image/png,image/jpeg,image/webp" required />
+              <span id="upload-file-label">클릭해서 오버워치 결과 화면 스크린샷을 선택하세요 (PNG, JPG, WEBP)</span>
+            </label>
+            <div class="upload-meta-row">
+              <input type="text" id="upload-uploader" placeholder="제출자 닉네임 (예: 아무로나미에)" maxlength="20" />
+              <input type="text" id="upload-note" placeholder="메모 (예: 오늘 1판 왕의 길)" maxlength="80" />
+              <button type="submit" class="btn-amber" id="btn-upload-submit">스크린샷 첨부</button>
+            </div>
+          </form>
+
+          <div class="submission-queue-wrap">
+            <div class="queue-header">
+              <h3>업로드 및 관리자 승인 대기열</h3>
+              <button type="button" class="btn-ghost btn-xs" id="btn-refresh-queue">새로고침</button>
+            </div>
+            <div class="submission-queue-list" id="submission-queue-list">
+              <div class="empty-state">첨부된 스크린샷이 없습니다.</div>
+            </div>
+          </div>
+        </article>
+
+        <div class="matches-stack" id="matches-container">
+          <!-- Populated by JS -->
+        </div>
       </div>
     </section>
   </main>
@@ -440,6 +475,19 @@
     </form>
   </dialog>
 
+  <!-- Uploaded Screenshot Lightbox Modal -->
+  <dialog id="image-lightbox-modal" class="opgg-dialog image-lightbox-dialog" aria-labelledby="lightbox-title">
+    <div class="dialog-header">
+      <div class="dialog-title-wrap">
+        <h2 id="lightbox-title">스크린샷 원본 보기</h2>
+      </div>
+      <button type="button" class="btn-icon-close" id="btn-close-lightbox" aria-label="닫기">✕</button>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" src="" alt="업로드된 경기 결과 스크린샷" />
+    </div>
+  </dialog>
+
   <!-- Player Detail Modal -->
   <dialog id="player-modal" class="opgg-dialog" aria-labelledby="modal-player-name">
     <div class="dialog-header">
@@ -457,7 +505,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=20261227p"></script>
-  <script src="app.js?v=20261227p"></script>
+  <script src="data.js?v=20261228c"></script>
+  <script src="app.js?v=20261228c"></script>
 </body>
 </html>

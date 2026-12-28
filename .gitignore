@@ -1,1 +1,7 @@
 .netlify/
+.vercel/
+node_modules/
+uploads/
+data/submissions.json
+data/extra-matches.json
+

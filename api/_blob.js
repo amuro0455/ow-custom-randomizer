@@ -1,0 +1,30 @@
+const { put, list } = require("@vercel/blob");
+
+const SUBMISSIONS_KEY = "data/submissions.json";
+const EXTRA_MATCHES_KEY = "data/extra-matches.json";
+
+async function readBlobJson(pathname) {
+  const { blobs } = await list({ prefix: pathname, limit: 1 });
+  const exact = blobs.find((b) => b.pathname === pathname);
+  if (!exact) return [];
+  const res = await fetch(`${exact.url}?t=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+async function writeBlobJson(pathname, data) {
+  await put(pathname, JSON.stringify(data, null, 2), {
+    access: "public",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    cacheControlMaxAge: 0,
+    contentType: "application/json"
+  });
+}
+
+module.exports = {
+  SUBMISSIONS_KEY,
+  EXTRA_MATCHES_KEY,
+  readBlobJson,
+  writeBlobJson
+};
